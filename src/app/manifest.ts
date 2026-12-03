@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Familie",
-    short_name: "Familie",
-    description: "Handleliste, oppgaver og oversikt for familien.",
+    name: "3. skift",
+    short_name: "3. skift",
+    description: "Middag, handleliste og oppgaver for familien.",
     lang: "nb",
     start_url: "/",
     scope: "/",

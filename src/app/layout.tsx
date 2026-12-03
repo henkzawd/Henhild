@@ -9,10 +9,10 @@ const karla = Karla({ variable: "--font-karla", subsets: ["latin"] });
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Familie", template: "%s · Familie" },
-  description: "Handleliste, oppgaver og oversikt for familien.",
-  applicationName: "Familie",
-  appleWebApp: { capable: true, title: "Familie", statusBarStyle: "default" },
+  title: { default: "3. skift", template: "%s · 3. skift" },
+  description: "Middag, handleliste og oppgaver for familien.",
+  applicationName: "3. skift",
+  appleWebApp: { capable: true, title: "3. skift", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 

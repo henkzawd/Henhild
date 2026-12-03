@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckSquare, Gift, Menu, ShoppingBasket, Sun } from "lucide-react";
+import { CheckSquare, CookingPot, Menu, ShoppingBasket, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/", label: "I dag", icon: Sun },
+  { href: "/mat", label: "Mat", icon: CookingPot },
   { href: "/handleliste", label: "Handle", icon: ShoppingBasket },
   { href: "/oppgaver", label: "Oppgaver", icon: CheckSquare },
-  { href: "/onsker", label: "Ønsker", icon: Gift },
   { href: "/mer", label: "Mer", icon: Menu },
 ] as const;
 
-const MORE_PATHS = ["/mer", "/abonnementer", "/innstillinger", "/kom-i-gang"];
+const MORE_PATHS = ["/mer", "/onsker", "/abonnementer", "/innstillinger", "/kom-i-gang"];
 
 export function BottomNav() {
   const pathname = usePathname();

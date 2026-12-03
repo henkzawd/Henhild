@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Download, Repeat, Settings } from "lucide-react";
+import { ChevronRight, Download, Gift, Repeat, Settings } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { requireProfile } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Mer" };
 
 const LINKS = [
+  { href: "/onsker", label: "Ønskeliste", icon: Gift },
   { href: "/abonnementer", label: "Abonnementer", icon: Repeat },
   { href: "/innstillinger", label: "Innstillinger og tema", icon: Settings },
   { href: "/kom-i-gang", label: "Installer appen", icon: Download },

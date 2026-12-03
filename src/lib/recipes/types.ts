@@ -1,0 +1,34 @@
+export type Alternative = { name: string; quantity?: number | null; unit?: string | null; note?: string | null };
+
+export type Ingredient = {
+  id: string;
+  position: number;
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  category: string;
+  optional: boolean;
+  note: string | null;
+  alternatives: Alternative[];
+};
+
+export type Recipe = {
+  id: string;
+  title: string;
+  description: string | null;
+  source_url: string | null;
+  source_name: string | null;
+  image_url: string | null;
+  base_servings: number;
+  total_minutes: number | null;
+  tags: string[];
+  steps: string[];
+  priority: "none" | "next_week";
+};
+
+export type RecipeStats = {
+  recipe_id: string;
+  times_cooked: number;
+  avg_rating: number | null;
+  last_cooked_on: string | null;
+};

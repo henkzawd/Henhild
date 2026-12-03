@@ -1,10 +1,10 @@
-# Familie
+# 3. skift
 
-En privat app for familien: handleliste, oppgaver med påminnelser, abonnementer, ønskeliste og
-«I dag»-oversikt. Den virker på mobilen og kan legges på Hjem-skjermen som en vanlig app.
+En privat app for det tredje skiftet hjemme: ukesmeny og oppskrifter, handleliste, oppgaver med
+påminnelser, abonnementer, ønskeliste og «I dag»-oversikt. Den virker på mobilen og kan legges på Hjem-skjermen som en vanlig app.
 
-Appen bygges i trinn. Denne veiledningen dekker det som trengs **nå**: innlogging og selve
-app-skallet. Senere trinn legger til flere punkter nederst.
+Appen bygges i trinn. Denne veiledningen dekker det som trengs **nå**: innlogging, app-skallet og
+oppskrifter med ukesmeny. Senere trinn legger til flere punkter nederst.
 
 ---
 
@@ -18,15 +18,18 @@ Google») og **Vercel** (der appen kjører). Det tar rundt 30 minutter.
 
 ### 1. Lag databasen i Supabase
 
-1. Gå til <https://supabase.com>, logg inn og trykk **New project**.
-2. Gi prosjektet et navn (for eksempel `familie`), velg et passord til databasen (lagre det i
-   passordbehandleren din), og velg regionen **Stockholm** eller **Frankfurt**.
-3. Når prosjektet er klart: åpne **SQL Editor** i menyen til venstre.
-4. Åpne filen `supabase/migrations/20261125000001_core.sql` her i GitHub, kopier hele innholdet,
-   lim det inn i SQL Editor og trykk **Run**.
-5. Åpne filen `supabase/setup-household.sql`, kopier innholdet inn i en ny SQL-fane, **bytt ut de
-   to e-postadressene og navnene** med deres egne Google-adresser, og trykk **Run**.
+1. Gå til <https://supabase.com>, logg inn og lag et nytt prosjekt (**New project**) som heter
+   `Henhild`. Velg et passord til databasen (lagre det i passordbehandleren din), og velg
+   regionen **Stockholm** (eller Frankfurt).
+2. Vent til prosjektet er klart (et par minutter).
+3. Åpne filen [`supabase/oppsett-komplett.sql`](supabase/oppsett-komplett.sql) her i GitHub og
+   trykk på kopier-knappen (to firkanter) øverst til høyre over filen.
+4. I Supabase: åpne **SQL Editor** i menyen til venstre, lim inn alt i det tomme feltet.
+5. Finn seksjonen **HUSSTANDEN** (søk etter `forelder1`). Bytt ut `forelder1@gmail.com` og
+   `forelder2@gmail.com` med deres to Google-adresser (små bokstaver), og navnene ved siden av.
    Bare disse to adressene får logge inn.
+6. Trykk **Run**. Det skal stå «Success. No rows returned». Da er databasen klar, med 12
+   basisoppskrifter.
 
 ### 2. Lag Google-innlogging
 

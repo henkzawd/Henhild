@@ -12,10 +12,10 @@ export default function LoginPage() {
       <div>
         <Logo className="mb-10 size-16" />
         <h1 className="text-4xl font-medium leading-tight">
-          Familie
+          3. skift
         </h1>
         <p className="mt-3 max-w-xs text-lg text-muted-foreground">
-          Handleliste, oppgaver og dagens oversikt. Bare for oss.
+          Middag, handleliste og alt det andre som skal gjøres hjemme. Bare for oss.
         </p>
       </div>
 
