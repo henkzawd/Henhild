@@ -74,10 +74,29 @@ Google») og **Vercel** (der appen kjører). Det tar rundt 30 minutter.
 Åpne Vercel-adressen på telefonen, logg inn med Google, og legg appen på Hjem-skjermen
 (veiledningen ligger under **Mer → Installer appen**).
 
+### 7. La databasen oppdatere seg selv (én gang)
+
+Da slipper du å lime inn SQL når appen får nye funksjoner.
+
+1. I Supabase: trykk på profilbildet ditt øverst til høyre → **Account preferences** → **Access Tokens**
+   → **Generate new token**. Kall den «3. skift GitHub» og kopier nøkkelen.
+2. På GitHub: åpne prosjektet → **Settings** → **Secrets and variables** → **Actions**
+   → **New repository secret**.
+3. Navn: `SUPABASE_ACCESS_TOKEN`. Lim inn nøkkelen i feltet under, og trykk **Add secret**.
+
+### 8. Slå på Claude i appen (valgfritt)
+
+1. Gå til console.anthropic.com, lag en konto, kjøp litt kreditt (f.eks. 10 dollar) og la automatisk påfylling være av.
+2. Under **API keys**: lag en nøkkel og kopier den.
+3. I Vercel: prosjektet → **Settings** → **Environment Variables** → navn `ANTHROPIC_API_KEY`, lim inn nøkkelen, lagre.
+4. Under **Deployments**: trykk på de tre prikkene ved siste versjon → **Redeploy**.
+5. Sett en månedsgrense i appen under **Mer → Claude**.
+
 ---
 
 ## Til utvikling (teknisk)
 
 - Next.js (App Router) + TypeScript + Tailwind, Supabase (Postgres, Auth, Realtime), PWA.
 - Kopier `.env.example` til `.env.local`, så `npm install` og `npm run dev`.
-- Databaseendringer ligger i `supabase/migrations/` og kjøres i rekkefølge.
+- Databaseendringer ligger i `supabase/migrations/` og kjøres i rekkefølge. GitHub-jobben «Oppdater databasen»
+  kjører nye filer automatisk ved push til main (krever hemmeligheten `SUPABASE_ACCESS_TOKEN`).
