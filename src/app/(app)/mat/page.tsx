@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDay, mondayOf, todayInOslo, weekNumber } from "@/lib/dates";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiMenuButton } from "./ai-menu-button";
+import { MealIdeas } from "./meal-ideas";
 import { WeekActions, RemoveEntryButton } from "./week-actions";
 
 export const metadata: Metadata = { title: "Ukesmeny" };
@@ -49,6 +50,8 @@ export default async function MenuPage() {
           ai={hasAnthropicKey()}
         />
       ))}
+
+      {hasAnthropicKey() && <MealIdeas />}
 
       <section className="rounded-lg border border-border bg-surface p-4">
         <div className="flex items-start gap-3">

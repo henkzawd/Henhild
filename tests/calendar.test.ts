@@ -99,3 +99,18 @@ describe("calendar feed", () => {
     expect(events[0]).toMatchObject({ title: "Middag: Fiskegrateng, ris og gulrøtter", time: "17:00" });
   });
 });
+
+describe("calendar address encryption", () => {
+  it("round-trips and keeps old plain addresses readable", async () => {
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_test";
+    const { encryptUrl, decryptUrl, isEncrypted } = await import("@/lib/calendar/secret");
+    const url = "https://calendar.google.com/calendar/ical/x/private-y/basic.ics";
+    const enc = encryptUrl(url);
+    expect(isEncrypted(enc)).toBe(true);
+    expect(enc).not.toContain("private-y");
+    expect(decryptUrl(enc)).toBe(url);
+    expect(decryptUrl(url)).toBe(url);
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_other";
+    expect(() => decryptUrl(enc)).toThrow();
+  });
+});

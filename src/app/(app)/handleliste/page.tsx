@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { mainListId, purchaseSuggestions } from "@/lib/shopping/server";
+import { hasAnthropicKey } from "@/lib/ai/config";
 import { ShoppingList, type Item, type ListInfo } from "./shopping-list";
 
 export const metadata: Metadata = { title: "Handleliste" };
+export const maxDuration = 120;
 
 const ITEM_COLUMNS =
   "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at";
@@ -39,6 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
       suggestions={suggestions}
       again={again}
       templates={templates ?? []}
+      ai={hasAnthropicKey()}
     />
   );
 }

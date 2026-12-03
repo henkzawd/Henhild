@@ -1310,6 +1310,12 @@ grant select, insert, update, delete on public.ics_feeds to authenticated;
 grant all on public.ics_feeds to service_role;
 
 
+-- ===== 20261218000004_calendar_host.sql =====
+-- Calendar addresses are now stored encrypted by the app, so the host name is kept on its own for display.
+alter table public.calendar_feeds add column if not exists host text;
+update public.calendar_feeds set host = substring(url from '^https?://([^/:?#]+)') where host is null and url like 'http%';
+
+
 -- ===== HUSSTANDEN =====
 -- Run ONCE in the Supabase SQL editor, after the migrations.
 -- Replace the two e-mail addresses and names below with your own (lowercase e-mail).

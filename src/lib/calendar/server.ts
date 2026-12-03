@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, formatDay } from "@/lib/dates";
 import { eventsFromIcs, type CalEvent } from "./parse";
+import { decryptUrl, encryptUrl, isEncrypted } from "./secret";
 
 export type HouseholdEvent = CalEvent & { owner: string; calendar: string };
 
@@ -35,7 +36,15 @@ export async function householdEvents(admin: SupabaseClient, householdId: string
     (feeds ?? []).map(async (feed) => {
       const owner = ((feed.owner as unknown as { display_name: string } | null)?.display_name ?? "").split(" ")[0];
       try {
-        const events = eventsFromIcs(await fetchIcs(feed.url as string), fromDay, toDay);
+        let url: string;
+        try {
+          url = decryptUrl(feed.url as string);
+        } catch {
+          throw new Error("Kalenderen må legges inn på nytt");
+        }
+        // Addresses saved before encryption are encrypted the first time they are used.
+        if (!isEncrypted(feed.url as string)) await admin.from("calendar_feeds").update({ url: encryptUrl(url) }).eq("id", feed.id);
+        const events = eventsFromIcs(await fetchIcs(url), fromDay, toDay);
         if (feed.last_error) await admin.from("calendar_feeds").update({ last_error: null }).eq("id", feed.id);
         return events.map((e): HouseholdEvent => ({ ...e, owner, calendar: feed.name as string }));
       } catch (err) {

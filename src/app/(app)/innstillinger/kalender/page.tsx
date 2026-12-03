@@ -11,13 +11,13 @@ export default async function CalendarSettingsPage() {
   await requireProfile();
   const supabase = await createClient();
   const [{ data }, { data: own }] = await Promise.all([
-    supabase.from("calendar_feeds").select("id, name, url, last_error").order("created_at"),
+    supabase.from("calendar_feeds").select("id, name, host, last_error").order("created_at"),
     supabase.from("ics_feeds").select("kind").is("revoked_at", null),
   ]);
   const feeds = (data ?? []).map((f) => ({
     id: f.id as string,
     name: f.name as string,
-    host: new URL(f.url as string).hostname,
+    host: (f.host as string | null) ?? "",
     error: f.last_error as string | null,
   }));
 

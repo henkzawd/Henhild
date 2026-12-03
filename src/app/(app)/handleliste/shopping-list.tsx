@@ -30,6 +30,7 @@ import {
   saveQueue,
   type QueuedOp,
 } from "@/lib/shopping/offline";
+import { PriceCheckPanel } from "./price-check";
 import { cn } from "@/lib/utils";
 import {
   applyTemplate,
@@ -69,6 +70,7 @@ type Props = {
   suggestions: Suggestion[];
   again: Suggestion[];
   templates: { id: string; name: string }[];
+  ai?: boolean;
 };
 
 const COLUMNS =
@@ -391,6 +393,8 @@ export function ShoppingList(props: Props) {
           </section>
         )}
       </div>
+
+      {!store && props.ai && open.length > 0 && <PriceCheckPanel listId={listId} />}
 
       {!store && (
         <ListTools

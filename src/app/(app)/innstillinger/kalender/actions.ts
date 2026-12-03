@@ -6,6 +6,7 @@ import { requireProfile } from "@/lib/session";
 import { normalizeIcsUrl, eventsFromIcs } from "@/lib/calendar/parse";
 import { todayInOslo, addDays } from "@/lib/dates";
 import { hashToken, newToken } from "@/lib/mcp/server";
+import { encryptUrl } from "@/lib/calendar/secret";
 
 export type CalendarResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -28,7 +29,7 @@ export async function addCalendar(name: string, rawUrl: string): Promise<Calenda
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.from("calendar_feeds").insert({ name: name.trim() || "Kalender", url });
+  const { error } = await supabase.from("calendar_feeds").insert({ name: name.trim() || "Kalender", url: encryptUrl(url), host: new URL(url).hostname });
   if (error) return { ok: false, error: "Kunne ikke lagre kalenderen." };
   revalidatePath("/innstillinger/kalender");
   revalidatePath("/");
