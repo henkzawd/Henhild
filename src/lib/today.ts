@@ -25,7 +25,8 @@ export async function todaySummary(
   today: string,
 ) {
   const tomorrow = addDays(today, 1);
-  const [dinnerRes, tasksRes, shoppingRes, events] = await Promise.all([
+  const soon = addDays(today, 14);
+  const [dinnerRes, tasksRes, shoppingRes, events, subsRes, wishesRes] = await Promise.all([
     supabase
       .from("meal_plan_entries")
       .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes)")
@@ -38,6 +39,19 @@ export async function todaySummary(
       .eq("household_id", householdId)
       .eq("checked", false),
     householdEvents(calendarClient, householdId, today, tomorrow).catch(() => [] as HouseholdEvent[]),
+    supabase
+      .from("subscriptions")
+      .select("id, name, amount_nok, billing, next_charge, binding_until")
+      .eq("household_id", householdId)
+      .eq("active", true)
+      .or(`and(next_charge.gte.${today},next_charge.lte.${soon}),and(binding_until.gte.${today},binding_until.lte.${soon})`),
+    supabase
+      .from("wishes")
+      .select("id, title, last_price, last_store, target_price, deal_note, alerted_at")
+      .eq("household_id", householdId)
+      .eq("status", "active")
+      .not("alerted_at", "is", null)
+      .gte("alerted_at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
   ]);
 
   const dinners = (dinnerRes.data ?? []) as unknown as (NonNullable<Dinner> & { date: string })[];
@@ -57,8 +71,16 @@ export async function todaySummary(
     eventsToday: events.filter((e) => isOnDay(e, today)),
     eventsTomorrow: events.filter((e) => isOnDay(e, tomorrow) && !isOnDay(e, today)),
     shoppingLeft: shoppingRes.count ?? 0,
+    // Monthly subscriptions renew all the time, so only the bigger ones and binding periods are shown.
+    renewals: ((subsRes.data ?? []) as Renewal[])
+      .map((r) => ({ ...r, amount_nok: Number(r.amount_nok) }))
+      .filter((r) => r.billing !== "month" && r.billing !== "week" ? true : !!r.binding_until && r.binding_until <= soon),
+    priceAlerts: ((wishesRes.data ?? []) as PriceAlert[]).map((w) => ({ ...w, last_price: w.last_price === null ? null : Number(w.last_price) })),
   };
 }
+
+type Renewal = { id: string; name: string; amount_nok: number; billing: string; next_charge: string | null; binding_until: string | null };
+type PriceAlert = { id: string; title: string; last_price: number | null; last_store: string | null; target_price: number | null; deal_note: string | null; alerted_at: string };
 
 export function dinnerTitle(d: Dinner) {
   return d?.recipe?.title ?? d?.title ?? null;

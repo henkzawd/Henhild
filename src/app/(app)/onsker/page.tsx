@@ -15,7 +15,12 @@ export default async function WishesPage({ searchParams }: { searchParams: Promi
   const { onske } = await searchParams;
   const supabase = await createClient();
   const [{ data }, { data: obs }] = await Promise.all([
-    supabase.from("wishes").select(WISH_COLUMNS).neq("status", "archived").order("created_at", { ascending: false }),
+    supabase
+      .from("wishes")
+      .select(WISH_COLUMNS)
+      .neq("status", "archived")
+      .order("priority")
+      .order("created_at", { ascending: false }),
     supabase.from("price_observations").select("wish_id, price, store, observed_at").order("observed_at").limit(5000),
   ]);
   const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -24,6 +29,8 @@ export default async function WishesPage({ searchParams }: { searchParams: Promi
     target_price: num(w.target_price),
     last_price: num(w.last_price),
     lowest_price: num(w.lowest_price),
+    usual_price: num(w.usual_price),
+    lowest_90d: num(w.lowest_90d),
   }));
   const history: Record<string, PricePoint[]> = {};
   for (const o of obs ?? []) {

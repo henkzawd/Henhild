@@ -52,20 +52,67 @@ export function extractPriceFromHtml(html: string): PageOffer | null {
   return null;
 }
 
-/** Reads the last {...} in Claude's answer: {"pris": 1234, "butikk": "...", "url": "..."}. */
-export function parsePriceAnswer(text: string): { price: number | null; store: string | null; url: string | null } | null {
+export type PriceAnswer = {
+  price: number | null;
+  store: string | null;
+  url: string | null;
+  usual: number | null;
+  lowest90: number | null;
+  source: string | null;
+};
+
+/**
+ * Reads the last {...} in Claude's answer:
+ * {"pris": 1234, "butikk": "...", "url": "...", "vanlig_pris": 1500, "laveste_90_dager": 1199, "kilde": "Prisjakt"}.
+ */
+export function parsePriceAnswer(text: string): PriceAnswer | null {
   const matches = [...text.matchAll(/\{[^{}]*"pris"[^{}]*\}/g)];
   const last = matches[matches.length - 1]?.[0];
   if (!last) return null;
   try {
     const o = JSON.parse(last) as Record<string, unknown>;
-    const price = toNumber(o.pris);
+    const positive = (v: unknown) => {
+      const n = toNumber(v);
+      return n !== null && n > 0 ? n : null;
+    };
+    const s = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
     return {
-      price: price !== null && price > 0 ? price : null,
-      store: typeof o.butikk === "string" && o.butikk.trim() ? o.butikk.trim().slice(0, 80) : null,
+      price: positive(o.pris),
+      store: s(o.butikk, 80),
       url: typeof o.url === "string" && /^https?:\/\//.test(o.url) ? o.url.slice(0, 500) : null,
+      usual: positive(o.vanlig_pris),
+      lowest90: positive(o.laveste_90_dager),
+      source: s(o.kilde, 40),
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a price is objectively good: compared with the usual price (from Prisjakt, or else our own
+ * history) and the lowest price in the last three months.
+ */
+export function judgeDeal(price: number, usual: number | null, lowest90: number | null, source: string | null) {
+  const from = source ? ` (${source})` : "";
+  if (lowest90 !== null && price <= lowest90) {
+    const under = usual ? Math.round((1 - price / usual) * 100) : 0;
+    return { good: true, note: `Laveste pris på 3 måneder${under >= 5 ? `, ${under} % under vanlig pris` : ""}${from}` };
+  }
+  if (usual !== null) {
+    const under = Math.round((1 - price / usual) * 100);
+    if (under >= 15) return { good: true, note: `${under} % under vanlig pris${from}` };
+    if (under >= 5) return { good: false, note: `${under} % under vanlig pris${from}` };
+    if (under <= -5) return { good: false, note: `${-under} % over vanlig pris${from}` };
+    return { good: false, note: `Omtrent vanlig pris${from}` };
+  }
+  return { good: false, note: null };
+}
+
+/** Typical price from our own observations: the median of the last 90 days, when there are enough. */
+export function usualFromHistory(prices: { price: number; at: string }[], now: Date) {
+  const since = now.getTime() - 90 * 86_400_000;
+  const recent = prices.filter((p) => Date.parse(p.at) >= since).map((p) => p.price).sort((a, b) => a - b);
+  if (recent.length < 4) return null;
+  return { usual: recent[Math.floor(recent.length / 2)], lowest90: recent[0] };
 }

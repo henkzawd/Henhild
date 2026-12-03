@@ -11,6 +11,7 @@ import { PriceChart, type PricePoint } from "./price-chart";
 
 const kr = (n: number) => `${Math.round(n).toLocaleString("nb-NO")} kr`;
 const FREQ = { daily: "Hver dag", weekly: "Hver uke", never: "Aldri" } as const;
+const PRIORITY: Record<number, string> = { 1: "Høy", 2: "Middels", 3: "Lav" };
 const ago = (iso: string) => new Date(iso).toLocaleDateString("nb-NO", { day: "numeric", month: "short", timeZone: "Europe/Oslo" });
 
 export function WishList({
@@ -80,6 +81,7 @@ function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; poi
     });
   const link = w.last_price_url ?? w.url;
   const underTarget = w.target_price !== null && w.last_price !== null && w.last_price <= w.target_price;
+  const goodDeal = !!w.deal_note && (/^Laveste/.test(w.deal_note) || Number(w.deal_note.match(/^(\d+) % under/)?.[1] ?? 0) >= 15);
 
   return (
     <li className="rounded-lg border border-border bg-surface">
@@ -87,14 +89,15 @@ function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; poi
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{w.title}</span>
           <span className="block text-xs text-muted-foreground">
+            {w.priority === 1 && "Høy prioritet · "}
             {w.last_checked_at ? `Sjekket ${ago(w.last_checked_at)}` : "Ikke sjekket ennå"} · {FREQ[w.check_frequency]}
           </span>
         </span>
         <span className="text-right">
           <span className="block tabular-nums">{w.last_price !== null ? kr(w.last_price) : "–"}</span>
-          {underTarget ? (
-            <span className="flex items-center gap-1 text-xs text-success">
-              <TrendingDown className="size-3.5" /> Under målet
+          {underTarget || goodDeal ? (
+            <span className="flex items-center justify-end gap-1 text-xs text-success">
+              <TrendingDown className="size-3.5" /> {underTarget ? "Under målet" : "God pris"}
             </span>
           ) : (
             w.target_price !== null && <span className="block text-xs text-muted-foreground">mål {kr(w.target_price)}</span>
@@ -113,6 +116,18 @@ function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; poi
                   Nå {kr(w.last_price)}
                   {w.last_store ? ` hos ${w.last_store}` : ""}
                   {w.lowest_price !== null && w.lowest_price < w.last_price ? ` · lavest ${kr(w.lowest_price)}` : ""}
+                </p>
+              )}
+              {w.deal_note && <p className="mt-1 text-muted-foreground">{w.deal_note}</p>}
+              {(w.usual_price !== null || w.lowest_90d !== null) && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {[
+                    w.usual_price !== null && `Vanlig pris ${kr(w.usual_price)}`,
+                    w.lowest_90d !== null && `laveste siste 3 mnd. ${kr(w.lowest_90d)}`,
+                    w.history_source && `ifølge ${w.history_source}`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
                 </p>
               )}
               {w.check_error && <p className="mt-1 text-muted-foreground">Sist: {w.check_error}</p>}
@@ -179,6 +194,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
     notes: initial?.notes ?? "",
     target: initial?.target_price !== null && initial?.target_price !== undefined ? String(initial.target_price) : "",
     check_frequency: (initial?.check_frequency ?? "weekly") as WishInput["check_frequency"],
+    priority: initial?.priority ?? 2,
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -195,6 +211,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
             notes: v.notes || null,
             target_price: v.target ? Number(v.target.replace(/\s/g, "").replace(",", ".")) : null,
             check_frequency: v.check_frequency,
+            priority: v.priority,
           });
           if (!res.ok) return setError(res.error);
           // Find a first price right away for new wishes.
@@ -230,9 +247,23 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
           <option value="never">Ikke sjekk</option>
         </select>
       </div>
+      <div className="flex gap-2" role="radiogroup" aria-label="Prioritet">
+        {[1, 2, 3].map((p) => (
+          <button
+            type="button"
+            key={p}
+            role="radio"
+            aria-checked={v.priority === p}
+            onClick={() => setV({ ...v, priority: p })}
+            className={`h-10 flex-1 rounded-md border text-sm ${v.priority === p ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}
+          >
+            {PRIORITY[p]}
+          </button>
+        ))}
+      </div>
       <p className="text-xs text-muted-foreground">
         {claude
-          ? "Med lenke leser appen prisen rett fra siden. Uten lenke, eller hvis siden ikke viser prisen, søker Claude i norske nettbutikker."
+          ? "Appen leser prisen fra lenken. En gang i uken slår Claude opp prishistorikken på Prisjakt, så dere får vite om prisen faktisk er god."
           : "Appen leser prisen fra lenken. Når Claude er slått på, kan den også søke i norske nettbutikker."}
       </p>
       {error && <p className="text-sm text-danger">{error}</p>}

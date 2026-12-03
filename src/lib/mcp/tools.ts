@@ -534,7 +534,7 @@ export const TOOLS: Tool[] = [
     run: async (ctx) => {
       const { data } = await ctx.admin
         .from("wishes")
-        .select("id, title, url, notes, target_price, last_price, last_store, lowest_price, check_frequency, last_checked_at, status")
+        .select("id, title, url, notes, priority, target_price, last_price, last_store, lowest_price, usual_price, lowest_90d, deal_note, check_frequency, last_checked_at, status")
         .eq("household_id", ctx.householdId)
         .neq("status", "archived")
         .order("created_at", { ascending: false });
@@ -552,6 +552,7 @@ export const TOOLS: Tool[] = [
         detaljer: { type: "string" },
         maalpris: { type: "number", description: "Varsle når prisen er på eller under dette (kr)" },
         sjekk: { type: "string", enum: ["daily", "weekly", "never"], description: "Hvor ofte prisen sjekkes, standard weekly" },
+        prioritet: { type: "integer", enum: [1, 2, 3], description: "1 = høy, 2 = middels (standard), 3 = lav" },
       },
       required: ["tittel"],
     },
@@ -571,6 +572,7 @@ export const TOOLS: Tool[] = [
           notes: str(args.detaljer),
           target_price: typeof args.maalpris === "number" ? Math.round(args.maalpris) : null,
           check_frequency: freq,
+          priority: [1, 2, 3].includes(Number(args.prioritet)) ? Number(args.prioritet) : 2,
           source: "claude",
         })
         .select("id, title")

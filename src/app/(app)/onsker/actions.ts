@@ -15,6 +15,7 @@ export type WishInput = {
   notes: string | null;
   target_price: number | null;
   check_frequency: "daily" | "weekly" | "never";
+  priority: number;
 };
 
 function clean(v: WishInput) {
@@ -24,7 +25,8 @@ function clean(v: WishInput) {
   if (url && !isSafePublicUrl(url)) return { error: "Lenken ser ikke riktig ut. Den skal starte med https://" };
   const target = v.target_price === null || Number.isNaN(v.target_price) ? null : Math.max(0, Math.round(v.target_price));
   if (!["daily", "weekly", "never"].includes(v.check_frequency)) return { error: "Velg hvor ofte prisen skal sjekkes." };
-  return { row: { title, url, notes: v.notes?.trim() || null, target_price: target, check_frequency: v.check_frequency } };
+  const priority = [1, 2, 3].includes(v.priority) ? v.priority : 2;
+  return { row: { title, url, notes: v.notes?.trim() || null, target_price: target, check_frequency: v.check_frequency, priority } };
 }
 
 export async function saveWish(id: string | null, input: WishInput): Promise<Result> {
@@ -65,7 +67,10 @@ export async function checkPriceNow(id: string): Promise<Result> {
   const res = await checkWish(createAdminClient(), data as Wish, profile.id);
   revalidatePath("/onsker");
   if (!res.ok) return { ok: false, error: res.error };
-  return { ok: true, message: `Pris nå: ${Math.round(res.price).toLocaleString("nb-NO")} kr${res.store ? ` hos ${res.store}` : ""}.` };
+  return {
+    ok: true,
+    message: `Pris nå: ${Math.round(res.price).toLocaleString("nb-NO")} kr${res.store ? ` hos ${res.store}` : ""}.${res.note ? ` ${res.note}.` : ""}`,
+  };
 }
 
 /** A price seen in a shop or a flyer. */

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CalendarDays, ChefHat, ChevronRight, ShoppingCart } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronRight, Repeat, ShoppingCart, TrendingDown } from "lucide-react";
+import { formatDay } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { PushSetup } from "@/components/push-setup";
 import { requireProfile } from "@/lib/session";
@@ -90,6 +91,48 @@ export default async function TodayPage() {
             </>
           )}
         </Section>
+
+        {s.priceAlerts.length > 0 && (
+          <Section title="Prisvarsler" icon={<TrendingDown />} href="/onsker">
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+              {s.priceAlerts.map((w) => (
+                <li key={w.id}>
+                  <Link href={`/onsker?onske=${w.id}`} className="block px-4 py-3 active:bg-muted">
+                    <span className="flex justify-between gap-3">
+                      <span className="font-medium">{w.title}</span>
+                      {w.last_price !== null && <span className="tabular-nums">{Math.round(w.last_price).toLocaleString("nb-NO")} kr</span>}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {[w.last_store, w.deal_note].filter(Boolean).join(" · ")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        {s.renewals.length > 0 && (
+          <Section title="Snart trekk" icon={<Repeat />} href="/abonnementer">
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+              {s.renewals.map((r) => {
+                const binding = r.binding_until && r.binding_until <= (r.next_charge ?? "9999") ? r.binding_until : null;
+                const day = binding ?? r.next_charge!;
+                return (
+                  <li key={r.id} className="flex justify-between gap-3 px-4 py-3">
+                    <span>
+                      <span className="block font-medium">{r.name}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {binding ? "Bindingstiden går ut" : "Fornyes"} {formatDay(day, { weekday: "short", day: "numeric", month: "short" })}
+                      </span>
+                    </span>
+                    <span className="tabular-nums">{Math.round(r.amount_nok).toLocaleString("nb-NO")} kr</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        )}
 
         <Link
           href="/handleliste"

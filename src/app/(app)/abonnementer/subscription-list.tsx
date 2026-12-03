@@ -17,9 +17,21 @@ const EMPTY: SubscriptionInput = {
   notes: null,
   remind_before_renewal: true,
   active: true,
+  binding_until: null,
+  owner_id: null,
 };
 
-export function SubscriptionList({ subscriptions, today }: { subscriptions: Subscription[]; today: string }) {
+type Member = { id: string; name: string };
+
+export function SubscriptionList({
+  subscriptions,
+  today,
+  members,
+}: {
+  subscriptions: Subscription[];
+  today: string;
+  members: Member[];
+}) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const active = subscriptions.filter((s) => s.active);
   const stopped = subscriptions.filter((s) => !s.active);
@@ -34,7 +46,7 @@ export function SubscriptionList({ subscriptions, today }: { subscriptions: Subs
           </Button>
         )}
       </div>
-      {editing === "new" && <SubscriptionForm initial={EMPTY} id={null} onDone={() => setEditing(null)} />}
+      {editing === "new" && <SubscriptionForm initial={EMPTY} id={null} members={members} onDone={() => setEditing(null)} />}
       {active.length === 0 && editing !== "new" && (
         <p className="text-sm text-muted-foreground">
           Ingen ennå. Legg dem inn selv, eller last opp en kontoutskrift nedenfor, så finner appen dem for dere.
@@ -44,7 +56,7 @@ export function SubscriptionList({ subscriptions, today }: { subscriptions: Subs
         {[...active, ...stopped].map((s) =>
           editing === s.id ? (
             <li key={s.id} className="p-2">
-              <SubscriptionForm id={s.id} initial={s} onDone={() => setEditing(null)} />
+              <SubscriptionForm id={s.id} initial={s} members={members} onDone={() => setEditing(null)} />
             </li>
           ) : (
             <li key={s.id}>
@@ -54,6 +66,8 @@ export function SubscriptionList({ subscriptions, today }: { subscriptions: Subs
                   <span className="block text-xs text-muted-foreground">
                     {[
                       s.category,
+                      members.find((m) => m.id === s.owner_id)?.name,
+                      s.active && s.binding_until && s.binding_until >= today && `Bundet til ${formatDay(s.binding_until, { day: "numeric", month: "short", year: "numeric" })}`,
                       !s.active && "Sagt opp",
                       s.active && s.next_charge && s.next_charge >= today && `Neste trekk ${formatDay(s.next_charge, { day: "numeric", month: "short" })}`,
                     ]
@@ -61,7 +75,7 @@ export function SubscriptionList({ subscriptions, today }: { subscriptions: Subs
                       .join(" · ")}
                   </span>
                 </span>
-                {s.reminder_task_id && <Bell className="size-4 text-muted-foreground" aria-label="Påminnelse før fornyelse" />}
+                {(s.reminder_task_id || s.binding_task_id) && <Bell className="size-4 text-muted-foreground" aria-label="Påminnelse før fornyelse" />}
                 <span className={`text-right tabular-nums ${s.active ? "" : "opacity-50"}`}>
                   <span className="block">{kr(s.amount_nok)}</span>
                   <span className="block text-xs text-muted-foreground">{BILLING_LABELS[s.billing]}</span>
@@ -75,13 +89,23 @@ export function SubscriptionList({ subscriptions, today }: { subscriptions: Subs
   );
 }
 
-function SubscriptionForm({ id, initial, onDone }: { id: string | null; initial: SubscriptionInput; onDone: () => void }) {
+function SubscriptionForm({
+  id,
+  initial,
+  members,
+  onDone,
+}: {
+  id: string | null;
+  initial: SubscriptionInput;
+  members: Member[];
+  onDone: () => void;
+}) {
   const [v, setV] = useState<SubscriptionInput>(initial);
   const [amount, setAmount] = useState(initial.amount_nok ? String(initial.amount_nok).replace(".", ",") : "");
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
   const set = (patch: Partial<SubscriptionInput>) => setV((x) => ({ ...x, ...patch }));
-  const long = v.billing === "year" || v.billing === "halfyear";
+  const long = v.billing === "year" || v.billing === "halfyear" || v.billing === "quarter";
 
   return (
     <form
@@ -122,6 +146,23 @@ function SubscriptionForm({ id, initial, onDone }: { id: string | null; initial:
         <span className="text-muted-foreground">Neste trekk (valgfritt)</span>
         <Input type="date" value={v.next_charge ?? ""} onChange={(e) => set({ next_charge: e.target.value || null })} />
       </label>
+      <label className="block text-sm">
+        <span className="text-muted-foreground">Bundet til (valgfritt) – dere får beskjed to uker før</span>
+        <Input type="date" value={v.binding_until ?? ""} onChange={(e) => set({ binding_until: e.target.value || null })} />
+      </label>
+      <select
+        aria-label="Hvem sitt abonnement"
+        className="h-12 w-full rounded-md border border-border bg-surface px-3"
+        value={v.owner_id ?? ""}
+        onChange={(e) => set({ owner_id: e.target.value || null })}
+      >
+        <option value="">Felles</option>
+        {members.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
       <Input placeholder="Kategori, f.eks. Strømming" value={v.category ?? ""} onChange={(e) => set({ category: e.target.value })} />
       {long && (
         <label className="flex items-center gap-3 text-sm">
@@ -131,7 +172,7 @@ function SubscriptionForm({ id, initial, onDone }: { id: string | null; initial:
             checked={v.remind_before_renewal}
             onChange={(e) => set({ remind_before_renewal: e.target.checked })}
           />
-          Minn oss på det en uke før fornyelse
+          Minn oss på det to uker før fornyelse
         </label>
       )}
       {id && (

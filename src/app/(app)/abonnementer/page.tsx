@@ -14,14 +14,16 @@ export const maxDuration = 300;
 export default async function SubscriptionsPage() {
   await requireProfile();
   const supabase = await createClient();
-  const [{ data }, { data: imports }] = await Promise.all([
+  const [{ data }, { data: imports }, { data: people }] = await Promise.all([
     supabase.from("subscriptions").select(SUBSCRIPTION_COLUMNS).order("name"),
     supabase
       .from("bank_imports")
       .select("id, filename, transactions, from_date, to_date, analysis, created_at")
       .order("created_at", { ascending: false })
       .limit(1),
+    supabase.from("profiles").select("id, display_name").order("display_name"),
   ]);
+  const members = (people ?? []).map((p) => ({ id: p.id as string, name: (p.display_name as string).split(" ")[0] }));
   const subs = ((data ?? []) as Subscription[]).map((s) => ({ ...s, amount_nok: Number(s.amount_nok) }));
   const active = subs.filter((s) => s.active);
   const perMonth = active.reduce((sum, s) => sum + monthlyAmount(s.amount_nok, s.billing), 0);
@@ -42,7 +44,7 @@ export default async function SubscriptionsPage() {
           </div>
         </div>
 
-        <SubscriptionList subscriptions={subs} today={todayInOslo()} />
+        <SubscriptionList subscriptions={subs} today={todayInOslo()} members={members} />
 
         <BankUpload
           latest={

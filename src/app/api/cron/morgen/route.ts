@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cronSecret, safeEqual, sendPush } from "@/lib/push/server";
-import { todayInOslo } from "@/lib/dates";
+import { addDays, todayInOslo } from "@/lib/dates";
 import { osloParts } from "@/lib/tasks/recurrence";
 import { dinnerTitle, todaySummary } from "@/lib/today";
 
@@ -37,6 +37,12 @@ export async function POST(request: Request) {
           .join(", "),
       );
     }
+    if (s.priceAlerts.length) {
+      const w = s.priceAlerts[0];
+      lines.push(`Prisvarsel: ${w.title}${w.last_price !== null ? ` ${Math.round(w.last_price)} kr` : ""}`);
+    }
+    const renewingToday = s.renewals.filter((r) => r.next_charge === addDays(today, 14) || r.binding_until === addDays(today, 14));
+    if (renewingToday.length) lines.push(`Om to uker: ${renewingToday.map((r) => r.name).join(", ")}`);
     if (!lines.length) continue; // Nothing worth a notification.
     sent += await sendPush(admin, [person.id], { title: "I dag", body: lines.join(" · "), url: "/", tag: `morgen-${today}` });
   }

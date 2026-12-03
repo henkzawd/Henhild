@@ -10,7 +10,7 @@ import { parseBankCsv, summarize } from "@/lib/bank/csv";
 import { analyzeWithClaude, analyzeWithoutClaude, type BankAnalysis, type SubscriptionCandidate } from "@/lib/ai/bank";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
-import { isBilling, nextChargeFrom, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Subscription } from "@/lib/subscriptions";
+import { ensureYearlyReview, isBilling, nextChargeFrom, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Subscription } from "@/lib/subscriptions";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -23,6 +23,8 @@ export type SubscriptionInput = {
   notes: string | null;
   remind_before_renewal: boolean;
   active: boolean;
+  binding_until: string | null;
+  owner_id: string | null;
 };
 
 function clean(input: SubscriptionInput) {
@@ -31,7 +33,8 @@ function clean(input: SubscriptionInput) {
   const amount = Number(input.amount_nok);
   if (!Number.isFinite(amount) || amount < 0) return { error: "Skriv inn et gyldig beløp." };
   if (!isBilling(input.billing)) return { error: "Velg hvor ofte det trekkes." };
-  const next = input.next_charge && /^\d{4}-\d{2}-\d{2}$/.test(input.next_charge) ? input.next_charge : null;
+  const date = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const next = date(input.next_charge);
   return {
     row: {
       name,
@@ -42,12 +45,14 @@ function clean(input: SubscriptionInput) {
       notes: input.notes?.trim() || null,
       remind_before_renewal: input.remind_before_renewal,
       active: input.active,
+      binding_until: date(input.binding_until),
+      owner_id: input.owner_id || null,
     },
   };
 }
 
 export async function saveSubscription(id: string | null, input: SubscriptionInput, source = "app"): Promise<Result> {
-  await requireProfile();
+  const profile = await requireProfile();
   const c = clean(input);
   if (!c.row) return { ok: false, error: c.error! };
   const supabase = await createClient();
@@ -57,6 +62,7 @@ export async function saveSubscription(id: string | null, input: SubscriptionInp
   const { data, error } = await query.select(SUBSCRIPTION_COLUMNS).single();
   if (error || !data) return { ok: false, error: "Kunne ikke lagre." };
   await syncRenewalTask(supabase, data as Subscription);
+  await ensureYearlyReview(supabase, profile.household_id, todayInOslo());
   revalidatePath("/abonnementer");
   return { ok: true, message: id ? "Lagret." : `${c.row.name} er lagt til.` };
 }
@@ -64,8 +70,9 @@ export async function saveSubscription(id: string | null, input: SubscriptionInp
 export async function deleteSubscription(id: string): Promise<Result> {
   await requireProfile();
   const supabase = await createClient();
-  const { data } = await supabase.from("subscriptions").select("reminder_task_id").eq("id", id).single();
-  if (data?.reminder_task_id) await supabase.from("tasks").delete().eq("id", data.reminder_task_id);
+  const { data } = await supabase.from("subscriptions").select("reminder_task_id, binding_task_id").eq("id", id).single();
+  const tasks = [data?.reminder_task_id, data?.binding_task_id].filter(Boolean) as string[];
+  if (tasks.length) await supabase.from("tasks").delete().in("id", tasks);
   await supabase.from("subscriptions").delete().eq("id", id);
   revalidatePath("/abonnementer");
   return { ok: true };
@@ -85,6 +92,8 @@ export async function addCandidate(c: SubscriptionCandidate): Promise<Result> {
       notes: null,
       remind_before_renewal: true,
       active: true,
+      binding_until: null,
+      owner_id: null,
     },
     "bank",
   );
