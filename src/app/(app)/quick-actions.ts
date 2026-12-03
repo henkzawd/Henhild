@@ -6,13 +6,17 @@ import { requireProfile } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
-import { quickAdd } from "@/lib/ai/quick";
+import { quickAdd, type QuickAnswer, type QuickQuestion } from "@/lib/ai/quick";
+import { QUICK_ORDER_COLUMNS, scaleLines, type QuickOrder } from "@/lib/shopping/quick-orders";
 import { callTool } from "@/lib/mcp/tools";
 
-export type QuickResult = { ok: true; message: string } | { ok: false; error: string };
+export type QuickResult =
+  | { ok: true; message: string }
+  | { ok: false; error: string }
+  | { ok: "ask"; questions: QuickQuestion[] };
 
 /** The "+" box on I dag: shopping items, tasks and wishes from one sentence. */
-export async function quickAddAnything(text: string): Promise<QuickResult> {
+export async function quickAddAnything(text: string, answers: QuickAnswer[] = []): Promise<QuickResult> {
   const profile = await requireProfile();
   const input = text.trim().slice(0, 1000);
   if (!input) return { ok: false, error: "Skriv noe først." };
@@ -22,11 +26,29 @@ export async function quickAddAnything(text: string): Promise<QuickResult> {
   let done: string[];
   try {
     if (!hasAnthropicKey()) throw new AiUnavailable("");
-    done = await quickAdd(admin, ctx, input);
+    const res = await quickAdd(
+      admin,
+      ctx,
+      input,
+      answers.slice(0, 3).map((a) => ({ sporsmal: a.sporsmal.slice(0, 200), svar: a.svar.slice(0, 300) })),
+    );
+    if (res.questions) return { ok: "ask", questions: res.questions };
+    done = res.done;
   } catch (err) {
     if (!(err instanceof AiUnavailable) && !(err instanceof Anthropic.APIError)) throw err;
     if (err instanceof AiUnavailable && err.message) return { ok: false, error: err.message };
-    // Without Claude: everything goes on the shopping list.
+    // Without Claude: a saved fast order by name ("2 smoothie"), otherwise everything goes on the shopping list.
+    const { data: orders } = await admin.from("quick_orders").select(QUICK_ORDER_COLUMNS).eq("household_id", ctx.householdId);
+    const m = input.match(/^(\d+)?\s*(?:porsjon(?:er)?\s+)?(.+)$/i);
+    const order = ((orders ?? []) as QuickOrder[]).find((o) => o.name.toLowerCase() === m?.[2].trim().toLowerCase());
+    if (order) {
+      const portions = m?.[1] ? Number(m[1]) : Number(order.servings);
+      await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", {
+        varer: scaleLines(order.ingredients, portions / Number(order.servings)),
+      });
+      revalidatePath("/", "layout");
+      return { ok: true, message: `La inn ingrediensene til ${order.name.toLowerCase()} (${portions} porsjoner).` };
+    }
     const items = input.split(/,|\bog\b|\n/).map((s) => s.trim()).filter(Boolean);
     await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", { varer: items });
     done = [`${items.length} ${items.length === 1 ? "vare" : "varer"} på handlelisten`];

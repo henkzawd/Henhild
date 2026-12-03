@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ReceiptText,
+  Repeat,
   Check,
   ChevronDown,
   CloudOff,
@@ -266,6 +267,15 @@ export function ShoppingList(props: Props) {
           <h1 className="truncate text-3xl font-medium">{store ? "I butikken" : activeList.name}</h1>
         </div>
         <div className="flex shrink-0 gap-2">
+          {!store && (
+            <Link
+              href="/handleliste/faste"
+              aria-label="Faste bestillinger"
+              className="grid size-10 place-items-center rounded-md border border-border bg-surface"
+            >
+              <Repeat className="size-5" strokeWidth={1.5} />
+            </Link>
+          )}
           {!store && (
             <Link
               href="/handleliste/kvitteringer"

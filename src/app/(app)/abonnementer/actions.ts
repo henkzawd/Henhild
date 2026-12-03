@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireProfile } from "@/lib/session";
 import { todayInOslo } from "@/lib/dates";
-import { parseBankCsv, summarize } from "@/lib/bank/csv";
+import { decodeBankFile, parseBankCsv, summarize } from "@/lib/bank/csv";
 import { analyzeWithClaude, analyzeWithoutClaude, type BankAnalysis, type SubscriptionCandidate } from "@/lib/ai/bank";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
@@ -99,16 +99,6 @@ export async function addCandidate(c: SubscriptionCandidate): Promise<Result> {
   );
 }
 
-async function decode(file: File) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    // Many Norwegian banks still export in the old Windows character set.
-    return new TextDecoder("windows-1252").decode(bytes);
-  }
-}
-
 /**
  * Reads an uploaded bank statement, finds subscriptions and frequent expenses, and keeps only the
  * summary. The file itself is not saved.
@@ -119,7 +109,7 @@ export async function uploadBankFile(form: FormData): Promise<Result> {
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Velg en fil først." };
   if (file.size > 3_900_000) return { ok: false, error: "Filen er for stor (maks 4 MB). Velg en kortere periode." };
 
-  const { transactions, error } = parseBankCsv(await decode(file));
+  const { transactions, error } = parseBankCsv(await decodeBankFile(file));
   if (error) return { ok: false, error };
   const dates = transactions.map((t) => t.date).sort();
   const from = dates[0];

@@ -4,6 +4,16 @@
  * text and amount columns by name first and by content second.
  */
 
+/** Bank files come as UTF-8 or, from many Norwegian banks, the old Windows character set. */
+export async function decodeBankFile(file: Blob) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 export type Transaction = { date: string; text: string; amount: number };
 
 function splitLine(line: string, sep: string): string[] {
