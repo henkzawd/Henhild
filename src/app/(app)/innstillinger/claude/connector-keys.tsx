@@ -34,12 +34,18 @@ export function ConnectorKeys({ keys }: { keys: Key[] }) {
             {copied ? <Check /> : <Copy />} {copied ? "Kopiert" : "Kopier adressen"}
           </Button>
           <ol className="mt-4 list-decimal space-y-1 pl-5">
-            <li>Åpne claude.ai (eller Claude-appen) og gå til Innstillinger → Connectors / Koblinger.</li>
-            <li>Velg «Legg til egendefinert kobling» (Add custom connector).</li>
-            <li>Gi den navnet «3. skift» og lim inn adressen. Lagre.</li>
-            <li>Slå på «3. skift» i samtalen, og spør for eksempel «hva står på handlelisten?».</li>
+            <li>Åpne claude.ai i nettleseren (helst på datamaskin) og gå til Customize → Connectors.</li>
+            <li>Trykk «+ Add» og velg «Add custom connector».</li>
+            <li>Skriv «3. skift» som navn, lim inn adressen og trykk «Continue».</li>
+            <li>Under Authentication velger du «No sign in». Trykk «Continue» og så «Add».</li>
+            <li>
+              I en samtale: trykk «+» nederst til venstre → «Connectors», og slå på «3. skift». Spør for eksempel «hva står på
+              handlelisten?».
+            </li>
           </ol>
-          <p className="mt-2 text-xs text-muted-foreground">Menyvalgene i Claude kan hete litt annerledes.</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Koblingen dukker også opp i Claude-appen på telefonen neste gang du logger inn. Menyvalgene i Claude kan endre seg litt.
+          </p>
         </div>
       ) : (
         <Button
