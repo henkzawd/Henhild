@@ -11,6 +11,15 @@ export function isPublicPath(pathname: string) {
 
 /** Refreshes the Supabase session cookie and redirects signed-out users to /logg-inn. */
 export async function updateSession(request: NextRequest) {
+  // Supabase falls back to the Site URL ("/?code=…") when the callback is not on its allow-list.
+  // Finish the sign-in anyway by forwarding the code to our callback route.
+  const code = request.nextUrl.searchParams.get("code");
+  if (code && !request.nextUrl.pathname.startsWith("/auth/")) {
+    const callback = new URL("/auth/callback", request.url);
+    callback.searchParams.set("code", code);
+    return NextResponse.redirect(callback);
+  }
+
   let response = NextResponse.next({ request });
 
   const url = supabaseOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
