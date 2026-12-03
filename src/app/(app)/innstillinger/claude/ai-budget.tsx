@@ -21,7 +21,7 @@ export function AiBudget({ spent, budget, hasKey }: { spent: number; budget: num
           Brukes til «Lag forslag med Claude», bankfiler og prissjekk på ønskelisten. Appen stopper når månedens grense er nådd.
         </p>
       ) : (
-        <p className="mt-1 text-muted-foreground">Ikke slått på ennå. Det trengs en nøkkel fra Anthropic (se meldingen fra Claude).</p>
+        <p className="mt-1 text-muted-foreground">Ikke slått på ennå. Appen finner ingen Anthropic-nøkkel (ANTHROPIC_API_KEY i Vercel).</p>
       )}
       <div className="mt-4">
         <div className="flex justify-between text-sm">
