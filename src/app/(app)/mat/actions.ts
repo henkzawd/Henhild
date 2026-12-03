@@ -9,6 +9,7 @@ import { extractRecipeFromHtml, isSafePublicUrl } from "@/lib/recipes/import";
 import { parseIngredientLine } from "@/lib/recipes/parse-ingredient";
 import { categorize } from "@/lib/shopping/categorize";
 import { isAiFeatureEnabled } from "@/lib/ai/config";
+import { syncMenuToList } from "@/lib/shopping/server";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -91,8 +92,12 @@ export async function approveMenu(planId: string): Promise<ActionResult> {
   const { error } = await supabase.from("meal_plans").update({ status: "approved" }).eq("id", planId);
   if (error) return { ok: false, error: "Kunne ikke godkjenne." };
   await logActivity("approved_menu", "meal_plan", planId);
+  // Approved menu → shopping list straight away.
+  const synced = await syncMenuToList(supabase, planId);
   revalidatePath("/mat", "layout");
-  return { ok: true, message: "Ukesmenyen er godkjent" };
+  revalidatePath("/handleliste");
+  if ("error" in synced) return { ok: true, message: `Ukesmenyen er godkjent, men handlelisten feilet: ${synced.error}` };
+  return { ok: true, message: `Godkjent. ${synced.added} varer er lagt på handlelisten.` };
 }
 
 /** Prepared for later: generates a menu proposal with the Anthropic API when switched on. */

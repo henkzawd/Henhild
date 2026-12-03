@@ -101,7 +101,7 @@ function Week({ weekStart, today, plan, label }: { weekStart: string; today: str
           );
         })}
       </ul>
-      {plan && plan.status === "draft" && plan.entries.length > 0 && <WeekActions planId={plan.id} />}
+      {plan && plan.status !== "shopped" && plan.entries.length > 0 && <WeekActions planId={plan.id} status={plan.status} />}
       {!plan && (
         <p className="mt-2 text-sm text-muted-foreground">
           Ingen meny ennå. Velg «Planlegg» på en{" "}

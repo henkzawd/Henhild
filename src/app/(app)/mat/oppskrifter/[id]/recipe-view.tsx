@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarPlus, Check, Clock, ExternalLink, Flag, Minus, Plus, Star, Utensils } from "lucide-react";
+import { CalendarPlus, Check, Clock, ExternalLink, Flag, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import type { Ingredient, Recipe, RecipeStats } from "@/lib/recipes/types";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/recipes/servings";
 import { cn } from "@/lib/utils";
 import { addToMenu, archiveRecipe, logMeal, setPriority, type ActionResult } from "../../actions";
+import { addRecipeToShoppingList } from "../../../handleliste/actions";
 
 type Props = {
   recipe: Recipe;
@@ -109,6 +110,15 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
           onClick={() => run(() => setPriority(recipe.id, recipe.priority !== "next_week"))}
         />
       </div>
+
+      <Button
+        variant="outline"
+        className="mt-2 w-full"
+        disabled={pending}
+        onClick={() => run(() => addRecipeToShoppingList(recipe.id, adults, children, choice))}
+      >
+        <ShoppingBasket /> Handle inn nå
+      </Button>
 
       {panel === "rate" && <RatePanel pending={pending} onSave={(r, c) => run(() => logMeal(recipe.id, r, c))} />}
       {panel === "plan" && (

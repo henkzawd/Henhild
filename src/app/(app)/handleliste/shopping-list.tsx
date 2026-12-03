@@ -1,0 +1,716 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  Check,
+  ChevronDown,
+  CloudOff,
+  ExternalLink,
+  Minus,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  ShoppingCart,
+  Trash2,
+  X,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { formatQuantity } from "@/lib/recipes/servings";
+import { categorize } from "@/lib/shopping/categorize";
+import { itemKey, odaSearchUrl, parseQuickInput } from "@/lib/shopping/parse-input";
+import {
+  applyOp,
+  cacheItems,
+  loadCachedItems,
+  loadQueue,
+  saveQueue,
+  type QueuedOp,
+} from "@/lib/shopping/offline";
+import { cn } from "@/lib/utils";
+import {
+  applyTemplate,
+  archiveList,
+  createList,
+  deleteTemplate,
+  renameList,
+  saveTemplate,
+  type ActionResult,
+} from "./actions";
+
+export type Item = {
+  id: string;
+  list_id: string;
+  name: string;
+  quantity: number | null;
+  unit: string | null;
+  category: string;
+  note: string | null;
+  optional: boolean;
+  alternatives: string | null;
+  source: string;
+  checked: boolean;
+  checked_at: string | null;
+  created_at: string;
+};
+export type ListInfo = { id: string; name: string };
+type Category = { slug: string; name: string; store_order: number };
+type Suggestion = { name: string; category: string };
+
+type Props = {
+  lists: ListInfo[];
+  activeList: ListInfo;
+  isMainList: boolean;
+  initialItems: Item[];
+  categories: Category[];
+  suggestions: Suggestion[];
+  again: Suggestion[];
+  templates: { id: string; name: string }[];
+};
+
+const COLUMNS =
+  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at";
+
+function isNetworkError(message: string | undefined) {
+  return !navigator.onLine || /fetch|network|load failed/i.test(message ?? "");
+}
+
+export function ShoppingList(props: Props) {
+  const { activeList, categories } = props;
+  const listId = activeList.id;
+  const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
+  const [items, setItems] = useState<Item[]>(props.initialItems);
+  const [online, setOnline] = useState(true);
+  const [pending, setPending] = useState(0);
+  const [store, setStore] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [showChecked, setShowChecked] = useState(false);
+  const flushing = useRef(false);
+
+  // Keep a copy on the phone for offline use.
+  useEffect(() => cacheItems(listId, items), [listId, items]);
+
+  const refetch = useCallback(async () => {
+    const { data, error } = await supabase.from("shopping_items").select(COLUMNS).eq("list_id", listId).order("created_at");
+    if (error || !data) return;
+    // Changes not yet sent still apply on top of what the server knows.
+    setItems(loadQueue().reduce(applyOp, data as Item[]));
+  }, [supabase, listId]);
+
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      let queue = loadQueue();
+      while (queue.length) {
+        const op = queue[0];
+        const table = supabase.from("shopping_items");
+        const { error } =
+          op.kind === "insert"
+            ? await table.upsert(op.row)
+            : op.kind === "update"
+              ? await table.update(op.patch).eq("id", op.id)
+              : await table.delete().in("id", op.ids);
+        if (error && isNetworkError(error.message)) break; // try again when back online
+        queue = queue.slice(1);
+        saveQueue(queue);
+      }
+      setPending(queue.length);
+    } finally {
+      flushing.current = false;
+    }
+  }, [supabase]);
+
+  const run = useCallback(
+    (op: QueuedOp) => {
+      setItems((current) => applyOp(current, op));
+      const queue = [...loadQueue(), op];
+      saveQueue(queue);
+      setPending(queue.length);
+      void flush();
+    },
+    [flush],
+  );
+
+  // Start-up: use cached data when offline, send queued changes, listen for the other phone.
+  useEffect(() => {
+    const goOnline = () => {
+      setOnline(true);
+      void flush().then(refetch);
+    };
+    const goOffline = () => setOnline(false);
+    const onVisible = () => document.visibilityState === "visible" && navigator.onLine && void flush().then(refetch);
+
+    if (!navigator.onLine) {
+      queueMicrotask(() => {
+        setOnline(false);
+        const cached = loadCachedItems<Item>(listId);
+        setItems(loadQueue().reduce(applyOp, cached ?? props.initialItems));
+        setPending(loadQueue().length);
+      });
+    } else {
+      void flush().then(refetch);
+    }
+
+    const channel = supabase
+      .channel(`shopping-${listId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "shopping_items" }, (payload) => {
+        if (payload.eventType === "DELETE") {
+          const id = (payload.old as Partial<Item>).id;
+          setItems((current) => current.filter((i) => i.id !== id));
+          return;
+        }
+        const row = payload.new as Item;
+        if (row.list_id !== listId) return;
+        setItems((current) =>
+          current.some((i) => i.id === row.id) ? current.map((i) => (i.id === row.id ? row : i)) : [...current, row],
+        );
+      })
+      .subscribe();
+
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      void supabase.removeChannel(channel);
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, listId, flush, refetch]);
+
+  // Keep the screen on while shopping.
+  useEffect(() => {
+    if (!store || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    navigator.wakeLock.request("screen").then((l) => (lock = l)).catch(() => {});
+    return () => void lock?.release();
+  }, [store]);
+
+  const knownCategory = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of props.suggestions) map.set(s.name.toLowerCase(), s.category);
+    return map;
+  }, [props.suggestions]);
+
+  function addText(text: string) {
+    for (const parsed of parseQuickInput(text)) {
+      const existing = items.find((i) => !i.checked && itemKey(i.name, i.unit) === itemKey(parsed.name, parsed.unit));
+      if (existing) {
+        const patch: Partial<Item> = { optional: false };
+        if (existing.quantity !== null && parsed.quantity !== null) patch.quantity = existing.quantity + parsed.quantity;
+        else if (parsed.quantity !== null) patch.quantity = parsed.quantity;
+        run({ kind: "update", id: existing.id, patch });
+        continue;
+      }
+      const row: Item = {
+        id: crypto.randomUUID(),
+        list_id: listId,
+        name: parsed.name,
+        quantity: parsed.quantity,
+        unit: parsed.unit,
+        category: knownCategory.get(parsed.name.toLowerCase()) ?? parsed.category ?? categorize(parsed.name),
+        note: null,
+        optional: false,
+        alternatives: null,
+        source: "app",
+        checked: false,
+        checked_at: null,
+        created_at: new Date().toISOString(),
+      };
+      run({ kind: "insert", row });
+    }
+  }
+
+  const toggle = (item: Item) =>
+    run({ kind: "update", id: item.id, patch: { checked: !item.checked, checked_at: item.checked ? null : new Date().toISOString() } });
+
+  const open = items.filter((i) => !i.checked && !i.optional);
+  const optional = items.filter((i) => !i.checked && i.optional);
+  const checked = items
+    .filter((i) => i.checked)
+    .sort((a, b) => (b.checked_at ?? "").localeCompare(a.checked_at ?? ""));
+  const onList = new Set(items.filter((i) => !i.checked).map((i) => i.name.toLowerCase()));
+  const again = props.again.filter((s) => !onList.has(s.name.toLowerCase()));
+
+  const grouped = categories
+    .map((c) => ({ ...c, items: open.filter((i) => i.category === c.slug) }))
+    .filter((g) => g.items.length > 0);
+  const uncategorized = open.filter((i) => !categories.some((c) => c.slug === i.category));
+  if (uncategorized.length) grouped.push({ slug: "annet", name: "Annet", store_order: 999, items: uncategorized });
+
+  const rowProps = {
+    categories,
+    store,
+    openId,
+    setOpenId,
+    toggle,
+    update: (id: string, patch: Partial<Item>) => run({ kind: "update", id, patch }),
+    remove: (id: string) => run({ kind: "delete", ids: [id] }),
+  };
+
+  return (
+    <div className={cn("pb-10", store && "text-lg")}>
+      <header className="flex items-end justify-between gap-4 px-5 pb-3 pt-[calc(env(safe-area-inset-top)+1.5rem)]">
+        <div className="min-w-0">
+          <p className="text-sm text-muted-foreground">
+            {open.length === 0 ? "Ingenting igjen" : `${open.length} ${open.length === 1 ? "vare" : "varer"} igjen`}
+          </p>
+          <h1 className="truncate text-3xl font-medium">{store ? "I butikken" : activeList.name}</h1>
+        </div>
+        <Button variant={store ? "primary" : "outline"} size="sm" onClick={() => setStore(!store)} aria-pressed={store}>
+          <ShoppingCart /> {store ? "Ferdig" : "I butikken"}
+        </Button>
+      </header>
+
+      {!store && props.lists.length > 0 && <ListTabs lists={props.lists} activeId={listId} />}
+
+      {!online && (
+        <p className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+          <CloudOff className="size-4 shrink-0" />
+          Uten nett. {pending > 0 ? `${pending} endringer sendes` : "Endringer sendes"} når dere er på nett igjen.
+        </p>
+      )}
+
+      <AddField onAdd={addText} suggestions={props.suggestions} compact={store} />
+
+      {!store && again.length > 0 && (
+        <section className="mt-3 px-5">
+          <h2 className="mb-2 text-sm text-muted-foreground">Legg til igjen</h2>
+          <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+            {again.map((s) => (
+              <button
+                key={s.name}
+                type="button"
+                onClick={() => addText(s.name)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-surface px-3 py-1.5 text-sm active:bg-muted"
+              >
+                <Plus className="size-3.5" /> {s.name}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {open.length === 0 && optional.length === 0 && checked.length === 0 && (
+        <p className="px-5 pt-10 text-center text-muted-foreground">
+          Listen er tom. Skriv inn varer over, for eksempel «melk, 2 brød og 500 g kjøttdeig».
+        </p>
+      )}
+
+      <div className="mt-5 space-y-5 px-5">
+        {grouped.map((g) => (
+          <section key={g.slug}>
+            <h2 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.name}</h2>
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+              {g.items.map((item) => (
+                <Row key={item.id} item={item} {...rowProps} />
+              ))}
+            </ul>
+          </section>
+        ))}
+
+        {optional.length > 0 && (
+          <section>
+            <h2 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Kan droppes</h2>
+            <p className="mb-2 text-sm text-muted-foreground">Har dere dette fra før? Trykk + for å legge det i lista.</p>
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-dashed border-border">
+              {optional.map((item) => (
+                <li key={item.id} className="flex min-h-12 items-center gap-3 px-4 py-2 text-muted-foreground">
+                  <span className="min-w-0 flex-1">
+                    {item.name}
+                    {item.quantity !== null && <span className="ml-2 text-sm">{formatQuantity(item.quantity, item.unit)}</span>}
+                    {item.note && <span className="block text-xs">{item.note}</span>}
+                  </span>
+                  <IconButton label={`Legg ${item.name} i lista`} onClick={() => rowProps.update(item.id, { optional: false })}>
+                    <Plus />
+                  </IconButton>
+                  <IconButton label={`Fjern ${item.name}`} onClick={() => rowProps.remove(item.id)}>
+                    <X />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {checked.length > 0 && (
+          <section>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowChecked(!showChecked)}
+                className="flex items-center gap-1 py-2 text-sm text-muted-foreground"
+                aria-expanded={showChecked}
+              >
+                <ChevronDown className={cn("size-4 transition-transform", !showChecked && "-rotate-90")} />I kurven ({checked.length})
+              </button>
+              <button
+                type="button"
+                className="py-2 text-sm text-muted-foreground underline"
+                onClick={() => run({ kind: "delete", ids: checked.map((i) => i.id) })}
+              >
+                Tøm kurven
+              </button>
+            </div>
+            {showChecked && (
+              <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+                {checked.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggle(item)}
+                      className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left text-muted-foreground"
+                    >
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <Check className="size-4" />
+                      </span>
+                      <span className="flex-1 line-through">{item.name}</span>
+                      <RotateCcw className="size-4" aria-label="Angre" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </div>
+
+      {!store && (
+        <ListTools
+          listId={listId}
+          listName={activeList.name}
+          isMainList={props.isMainList}
+          templates={props.templates}
+          onChanged={() => {
+            router.refresh();
+            void refetch();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ListTabs({ lists, activeId }: { lists: ListInfo[]; activeId: string }) {
+  return (
+    <nav aria-label="Lister" className="-mt-1 mb-3 flex gap-2 overflow-x-auto px-5 pb-1">
+      {lists.map((l, i) => (
+        <Link
+          key={l.id}
+          href={i === 0 ? "/handleliste" : `/handleliste?liste=${l.id}`}
+          className={cn(
+            "shrink-0 rounded-full px-3 py-1.5 text-sm",
+            l.id === activeId ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
+          )}
+          aria-current={l.id === activeId ? "page" : undefined}
+        >
+          {l.name}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function AddField({
+  onAdd,
+  suggestions,
+  compact,
+}: {
+  onAdd: (text: string) => void;
+  suggestions: Suggestion[];
+  compact: boolean;
+}) {
+  const [text, setText] = useState("");
+  // Autocomplete works on the last thing typed after a comma.
+  const last = text.split(/,|\s+og\s+/i).pop()?.trim().toLowerCase() ?? "";
+  const matches =
+    last.length >= 2
+      ? suggestions
+          .filter((s) => s.name.toLowerCase().startsWith(last) && s.name.toLowerCase() !== last)
+          .slice(0, 5)
+      : [];
+
+  function submit(value = text) {
+    if (!value.trim()) return;
+    onAdd(value);
+    setText("");
+  }
+
+  return (
+    <div className="sticky top-0 z-10 bg-background/95 px-5 py-2 backdrop-blur">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+        className="flex gap-2"
+      >
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={compact ? "Legg til …" : "Legg til, f.eks. «melk, 2 brød»"}
+          enterKeyHint="done"
+          autoCapitalize="sentences"
+          autoComplete="off"
+          aria-label="Legg til varer"
+          className="h-12 min-w-0 flex-1 rounded-md border border-border bg-surface px-4 text-base placeholder:text-muted-foreground focus:border-accent focus:outline-none"
+        />
+        <Button type="submit" size="icon" className="rounded-md" aria-label="Legg til" disabled={!text.trim()}>
+          <Plus />
+        </Button>
+      </form>
+      {matches.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {matches.map((m) => (
+            <button
+              key={m.name}
+              type="button"
+              className="rounded-full bg-accent-soft px-3 py-1.5 text-sm"
+              onClick={() => submit(text.slice(0, text.length - last.length) + m.name)}
+            >
+              {m.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({
+  item,
+  categories,
+  store,
+  openId,
+  setOpenId,
+  toggle,
+  update,
+  remove,
+}: {
+  item: Item;
+  categories: Category[];
+  store: boolean;
+  openId: string | null;
+  setOpenId: (id: string | null) => void;
+  toggle: (item: Item) => void;
+  update: (id: string, patch: Partial<Item>) => void;
+  remove: (id: string) => void;
+}) {
+  const isOpen = openId === item.id;
+  const step = item.unit === "g" || item.unit === "ml" ? 100 : item.unit === "dl" ? 1 : 1;
+  return (
+    <li>
+      <div className={cn("flex items-center gap-3 px-4", store ? "min-h-16" : "min-h-14")}>
+        <button
+          type="button"
+          onClick={() => toggle(item)}
+          className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left"
+          aria-label={`Huk av ${item.name}`}
+        >
+          <span className={cn("shrink-0 rounded-full border-2 border-border", store ? "size-7" : "size-6")} />
+          <span className="min-w-0 flex-1">
+            <span className="block">
+              {item.name}
+              {item.quantity !== null && (
+                <span className="ml-2 text-muted-foreground tabular-nums">{formatQuantity(item.quantity, item.unit)}</span>
+              )}
+            </span>
+            {(item.alternatives || item.note) && !store && (
+              <span className="block truncate text-xs text-muted-foreground">
+                {[item.alternatives, item.note].filter(Boolean).join(" · ")}
+              </span>
+            )}
+            {item.alternatives && store && <span className="block text-sm text-muted-foreground">{item.alternatives}</span>}
+          </span>
+        </button>
+        {!store && (
+          <IconButton label={`Mer om ${item.name}`} onClick={() => setOpenId(isOpen ? null : item.id)}>
+            <MoreHorizontal />
+          </IconButton>
+        )}
+      </div>
+      {isOpen && (
+        <div className="space-y-3 border-t border-border bg-muted/40 px-4 py-3 text-sm">
+          <div className="flex items-center gap-3">
+            <span className="w-20 text-muted-foreground">Antall</span>
+            <IconButton
+              label="Færre"
+              onClick={() => update(item.id, { quantity: item.quantity && item.quantity - step > 0 ? item.quantity - step : null })}
+            >
+              <Minus />
+            </IconButton>
+            <span className="min-w-16 text-center tabular-nums">{formatQuantity(item.quantity, item.unit) || "–"}</span>
+            <IconButton label="Flere" onClick={() => update(item.id, { quantity: (item.quantity ?? 0) + step })}>
+              <Plus />
+            </IconButton>
+          </div>
+          <label className="flex items-center gap-3">
+            <span className="w-20 text-muted-foreground">Avdeling</span>
+            <select
+              value={item.category}
+              onChange={(e) => update(item.id, { category: e.target.value })}
+              className="h-10 flex-1 rounded-md border border-border bg-surface px-2"
+            >
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={odaSearchUrl(item.name)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3"
+            >
+              <ExternalLink className="size-4" /> Søk i Oda
+            </a>
+            <button
+              type="button"
+              onClick={() => update(item.id, { optional: true })}
+              className="inline-flex h-10 items-center rounded-md border border-border bg-surface px-3"
+            >
+              Kan droppes
+            </button>
+            <button
+              type="button"
+              onClick={() => remove(item.id)}
+              className="inline-flex h-10 items-center gap-2 rounded-md px-3 text-danger"
+            >
+              <Trash2 className="size-4" /> Fjern
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-muted [&_svg]:size-4"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ListTools({
+  listId,
+  listName,
+  isMainList,
+  templates,
+  onChanged,
+}: {
+  listId: string;
+  listName: string;
+  isMainList: boolean;
+  templates: { id: string; name: string }[];
+  onChanged: () => void;
+}) {
+  const router = useRouter();
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+
+  function act(action: () => Promise<ActionResult>, after?: (res: ActionResult) => void) {
+    start(async () => {
+      const res = await action();
+      setMessage(res.ok ? (res.message ?? null) : res.error);
+      if (res.ok) {
+        onChanged();
+        after?.(res);
+      }
+    });
+  }
+
+  function ask(question: string, fallback = "") {
+    const answer = window.prompt(question, fallback);
+    return answer?.trim() || null;
+  }
+
+  return (
+    <details className="mx-5 mt-8 rounded-lg border border-border bg-surface">
+      <summary className="cursor-pointer list-none px-4 py-3 text-sm text-muted-foreground">Maler og lister</summary>
+      <div className="space-y-4 border-t border-border px-4 py-4 text-sm">
+        <div>
+          <p className="mb-2 font-medium">Maler</p>
+          {templates.length === 0 && <p className="text-muted-foreground">Ingen maler ennå.</p>}
+          <ul className="space-y-1">
+            {templates.map((t) => (
+              <li key={t.id} className="flex items-center gap-2">
+                <Button variant="secondary" size="sm" className="flex-1 justify-start" disabled={busy} onClick={() => act(() => applyTemplate(t.id, listId))}>
+                  <Plus /> {t.name}
+                </Button>
+                <IconButton label={`Slett malen ${t.name}`} onClick={() => confirm(`Slette malen «${t.name}»?`) && act(() => deleteTemplate(t.id))}>
+                  <Trash2 />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2 w-full"
+            disabled={busy}
+            onClick={() => {
+              const name = ask("Navn på malen (lagrer det som står på lista nå):", "Ukeshandel");
+              if (name) act(() => saveTemplate(listId, name));
+            }}
+          >
+            Lagre lista som mal
+          </Button>
+        </div>
+        <div>
+          <p className="mb-2 font-medium">Lister</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                const name = ask("Navn på den nye lista:", "Apotek");
+                if (name) act(() => createList(name), (res) => res.ok && res.id && router.push(`/handleliste?liste=${res.id}`));
+              }}
+            >
+              Ny liste
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                const name = ask("Nytt navn:", listName);
+                if (name) act(() => renameList(listId, name));
+              }}
+            >
+              Gi nytt navn
+            </Button>
+            {!isMainList && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="col-span-2 text-danger"
+                disabled={busy}
+                onClick={() => confirm(`Slette lista «${listName}»?`) && act(() => archiveList(listId), () => router.push("/handleliste"))}
+              >
+                Slett denne lista
+              </Button>
+            )}
+          </div>
+        </div>
+        {message && <p role="status">{message}</p>}
+      </div>
+    </details>
+  );
+}
