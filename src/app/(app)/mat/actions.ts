@@ -8,7 +8,11 @@ import { mondayOf } from "@/lib/dates";
 import { extractRecipeFromHtml, isSafePublicUrl } from "@/lib/recipes/import";
 import { parseIngredientLine } from "@/lib/recipes/parse-ingredient";
 import { categorize } from "@/lib/shopping/categorize";
-import { isAiFeatureEnabled } from "@/lib/ai/config";
+import Anthropic from "@anthropic-ai/sdk";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { proposeMenu } from "@/lib/ai/menu";
+import { AiUnavailable } from "@/lib/ai/run";
+import { eveningEvents } from "@/lib/calendar/server";
 import { syncMenuToList } from "@/lib/shopping/server";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -100,13 +104,22 @@ export async function approveMenu(planId: string): Promise<ActionResult> {
   return { ok: true, message: `Godkjent. ${synced.added} varer er lagt på handlelisten.` };
 }
 
-/** Prepared for later: generates a menu proposal with the Anthropic API when switched on. */
-export async function proposeMenuWithAi(): Promise<ActionResult> {
-  await requireProfile();
-  if (!isAiFeatureEnabled("menu")) {
-    return { ok: false, error: "KI-knappen er ikke slått på ennå. Ukesmenyen foreslås av Claude hver lørdag." };
+/** "Lag forslag med Claude": a menu proposal for the given week, saved as a draft. */
+export async function proposeMenuWithAi(weekStart: string, wishes: string): Promise<ActionResult> {
+  const profile = await requireProfile();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) return { ok: false, error: "Ugyldig uke." };
+  try {
+    const admin = createAdminClient();
+    const calendar = await eveningEvents(admin, profile.household_id, weekStart);
+    await proposeMenu(admin, { householdId: profile.household_id, userId: profile.id }, mondayOf(weekStart), wishes, calendar);
+  } catch (err) {
+    if (err instanceof AiUnavailable) return { ok: false, error: err.message };
+    if (err instanceof Anthropic.APIError) return { ok: false, error: "Claude svarte ikke. Prøv igjen om litt." };
+    if (err instanceof Error && err.message) return { ok: false, error: err.message };
+    throw err;
   }
-  return { ok: false, error: "Kommer snart." };
+  revalidatePath("/mat", "layout");
+  return { ok: true, message: "Forslaget er klart. Se over og godkjenn." };
 }
 
 async function insertRecipe(data: {

@@ -1,19 +1,13 @@
 import "server-only";
 
-/**
- * Phase-2 AI features. Each one runs only when ANTHROPIC_API_KEY is set AND its flag is on.
- * Flags are environment variables so they can be flipped in Vercel without code changes.
- */
-export const AI_FEATURES = {
-  menu: { flag: "AI_MENU_ENABLED", label: "Ukesmeny med KI" },
-} as const;
-
-export type AiFeature = keyof typeof AI_FEATURES;
-
+/** Claude runs in the app whenever an Anthropic key is set in Vercel (ANTHROPIC_API_KEY). */
 export function hasAnthropicKey() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-export function isAiFeatureEnabled(feature: AiFeature) {
-  return hasAnthropicKey() && process.env[AI_FEATURES[feature].flag] === "true";
-}
+export const AI_MODEL = "claude-opus-5-5";
+
+// Price list in USD per million tokens (Anthropic, December 2026) and NOK per USD.
+// Used to stop at the household's monthly budget; Anthropic's own bill is the final word.
+export const PRICES = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, perWebSearch: 0.01 };
+export const NOK_PER_USD = Number(process.env.NOK_PER_USD) || 11;

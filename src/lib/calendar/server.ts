@@ -1,0 +1,64 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDays, formatDay } from "@/lib/dates";
+import { eventsFromIcs, type CalEvent } from "./parse";
+
+export type HouseholdEvent = CalEvent & { owner: string; calendar: string };
+
+// Short-lived cache per server instance, so opening the app twice doesn't fetch every calendar twice.
+const cache = new Map<string, { at: number; text: string }>();
+const TTL = 10 * 60 * 1000;
+
+async function fetchIcs(url: string): Promise<string> {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.at < TTL) return hit.text;
+  const res = await fetch(url, {
+    headers: { "User-Agent": "3skift-calendar", Accept: "text/calendar" },
+    redirect: "follow",
+    signal: AbortSignal.timeout(8_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Kalenderen svarte ${res.status}`);
+  const text = (await res.text()).slice(0, 5_000_000);
+  if (!text.includes("BEGIN:VCALENDAR")) throw new Error("Adressen ga ikke en kalender");
+  cache.set(url, { at: Date.now(), text });
+  return text;
+}
+
+/** Everyone's calendar events in the household between two Oslo days (inclusive). */
+export async function householdEvents(admin: SupabaseClient, householdId: string, fromDay: string, toDay: string) {
+  const { data: feeds } = await admin
+    .from("calendar_feeds")
+    .select("id, name, url, last_error, owner:profiles(display_name)")
+    .eq("household_id", householdId);
+  const results = await Promise.all(
+    (feeds ?? []).map(async (feed) => {
+      const owner = ((feed.owner as unknown as { display_name: string } | null)?.display_name ?? "").split(" ")[0];
+      try {
+        const events = eventsFromIcs(await fetchIcs(feed.url as string), fromDay, toDay);
+        if (feed.last_error) await admin.from("calendar_feeds").update({ last_error: null }).eq("id", feed.id);
+        return events.map((e): HouseholdEvent => ({ ...e, owner, calendar: feed.name as string }));
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Ukjent feil";
+        await admin.from("calendar_feeds").update({ last_error: message.slice(0, 200) }).eq("id", feed.id);
+        return [];
+      }
+    }),
+  );
+  return results.flat().sort((a, b) => (a.startDate + (a.time ?? "")).localeCompare(b.startDate + (b.time ?? "")));
+}
+
+/**
+ * Evening plans for the menu week, as short lines for Claude: timed events from 15:00 and all-day
+ * events (e.g. "lørdag 2026-12-12 19:00 Julebord (Henrik)").
+ */
+export async function eveningEvents(admin: SupabaseClient, householdId: string, weekStart: string): Promise<string[]> {
+  const events = await householdEvents(admin, householdId, weekStart, addDays(weekStart, 6));
+  return events
+    .filter((e) => e.time === null || e.time >= "15:00" || e.endDate > e.startDate)
+    .map((e) => {
+      const when = e.time ? `${e.time}${e.endTime ? `–${e.endTime}` : ""}` : "hele dagen";
+      const span = e.endDate > e.startDate ? ` til ${e.endDate}` : "";
+      return `${formatDay(e.startDate, { weekday: "long" })} ${e.startDate}${span} ${when}: ${e.title}${e.owner ? ` (${e.owner})` : ""}`;
+    });
+}

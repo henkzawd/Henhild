@@ -4,11 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { TOOLS } from "@/lib/mcp/tools";
 import { ConnectorKeys } from "./connector-keys";
+import { AiBudget } from "./ai-budget";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { aiBudget } from "@/lib/ai/run";
+import { hasAnthropicKey } from "@/lib/ai/config";
 
 export const metadata: Metadata = { title: "Koble til Claude" };
 
 export default async function ClaudePage() {
-  await requireProfile();
+  const profile = await requireProfile();
+  const budget = await aiBudget(createAdminClient(), profile.household_id);
   const supabase = await createClient();
   const { data } = await supabase
     .from("api_tokens")
@@ -25,6 +30,7 @@ export default async function ClaudePage() {
           «legg melk og bleier på handlelisten» eller «lag ukesmeny for neste uke». Alt Claude gjør, merkes med «Claude».
         </p>
         <ConnectorKeys keys={data ?? []} />
+        <AiBudget spent={budget.spent} budget={budget.budget} hasKey={hasAnthropicKey()} />
         <details className="rounded-lg border border-border bg-surface p-4">
           <summary className="cursor-pointer font-medium">Hva Claude kan gjøre ({TOOLS.length} ting)</summary>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-muted-foreground">

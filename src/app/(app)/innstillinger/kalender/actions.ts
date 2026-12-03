@@ -1,0 +1,43 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireProfile } from "@/lib/session";
+import { normalizeIcsUrl, eventsFromIcs } from "@/lib/calendar/parse";
+import { todayInOslo, addDays } from "@/lib/dates";
+
+export type CalendarResult = { ok: true; message: string } | { ok: false; error: string };
+
+/** Saves a calendar after checking that the address really gives a calendar. */
+export async function addCalendar(name: string, rawUrl: string): Promise<CalendarResult> {
+  await requireProfile();
+  const url = normalizeIcsUrl(rawUrl);
+  if (!url) return { ok: false, error: "Det ser ikke ut som en kalenderadresse. Den skal starte med https:// eller webcal://." };
+
+  let count = 0;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000), cache: "no-store", headers: { Accept: "text/calendar" } });
+    if (!res.ok) return { ok: false, error: `Kalenderen svarte ikke (${res.status}). Sjekk at hele adressen er med.` };
+    const text = await res.text();
+    if (!text.includes("BEGIN:VCALENDAR")) return { ok: false, error: "Adressen ga ikke en kalender. Bruk den hemmelige adressen i iCal-format." };
+    const today = todayInOslo();
+    count = eventsFromIcs(text, today, addDays(today, 13)).length;
+  } catch {
+    return { ok: false, error: "Fikk ikke hentet kalenderen. Sjekk adressen og prøv igjen." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("calendar_feeds").insert({ name: name.trim() || "Kalender", url });
+  if (error) return { ok: false, error: "Kunne ikke lagre kalenderen." };
+  revalidatePath("/innstillinger/kalender");
+  revalidatePath("/");
+  return { ok: true, message: `Kalenderen er koblet til. Fant ${count} avtaler de neste to ukene.` };
+}
+
+export async function removeCalendar(id: string) {
+  await requireProfile();
+  const supabase = await createClient();
+  await supabase.from("calendar_feeds").delete().eq("id", id);
+  revalidatePath("/innstillinger/kalender");
+  revalidatePath("/");
+}

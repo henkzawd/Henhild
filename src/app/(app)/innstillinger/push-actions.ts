@@ -50,3 +50,10 @@ export async function sendTestPush() {
     ? { ok: true as const, message: "Testvarsel sendt." }
     : { ok: false as const, error: "Fant ingen telefon å sende til. Slå på varsler først." };
 }
+
+/** Which notifications this person wants. */
+export async function setNotificationPrefs(prefs: { morning_brief_enabled?: boolean; notify_tasks?: boolean }) {
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  await supabase.from("profiles").update(prefs).eq("id", profile.id);
+}

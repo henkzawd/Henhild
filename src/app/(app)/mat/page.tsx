@@ -3,10 +3,12 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDay, mondayOf, todayInOslo, weekNumber } from "@/lib/dates";
-import { isAiFeatureEnabled } from "@/lib/ai/config";
+import { hasAnthropicKey } from "@/lib/ai/config";
+import { AiMenuButton } from "./ai-menu-button";
 import { WeekActions, RemoveEntryButton } from "./week-actions";
 
 export const metadata: Metadata = { title: "Ukesmeny" };
+export const maxDuration = 300;
 
 type Entry = {
   id: string;
@@ -44,6 +46,7 @@ export default async function MenuPage() {
           today={today}
           plan={plans.find((p) => p.week_start === week) ?? null}
           label={week === thisWeek ? "Denne uken" : "Neste uke"}
+          ai={hasAnthropicKey()}
         />
       ))}
 
@@ -54,9 +57,9 @@ export default async function MenuPage() {
             <p className="font-medium">Forslag hver lørdag</p>
             <p className="mt-1 text-muted-foreground">
               Claude foreslår en ukesmeny lørdag morgen, med retter som deler ingredienser og det dere
-              har likt best. Dere godkjenner eller justerer, og så lages handlelisten.
+              har likt best, og enklere middager de kveldene en av dere er borte. Dere godkjenner eller
+              justerer, og så lages handlelisten.
             </p>
-            {isAiFeatureEnabled("menu") && <p className="mt-2 text-muted-foreground">KI-knappen er slått på.</p>}
           </div>
         </div>
       </section>
@@ -64,7 +67,19 @@ export default async function MenuPage() {
   );
 }
 
-function Week({ weekStart, today, plan, label }: { weekStart: string; today: string; plan: Plan | null; label: string }) {
+function Week({
+  weekStart,
+  today,
+  plan,
+  label,
+  ai,
+}: {
+  weekStart: string;
+  today: string;
+  plan: Plan | null;
+  label: string;
+  ai: boolean;
+}) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   return (
     <section>
@@ -111,6 +126,7 @@ function Week({ weekStart, today, plan, label }: { weekStart: string; today: str
           .
         </p>
       )}
+      {ai && (!plan || plan.status === "draft") && <AiMenuButton weekStart={weekStart} replace={!!plan?.entries.length} />}
     </section>
   );
 }

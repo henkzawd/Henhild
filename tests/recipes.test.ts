@@ -93,3 +93,12 @@ describe("describeTime", () => {
     expect(describeTime(null, 10)).toBeNull();
   });
 });
+
+import { costNok } from "@/lib/ai/run";
+
+describe("AI cost", () => {
+  it("prices tokens and web searches in NOK", () => {
+    // 10k in, 2k out, 3 searches: (0.04 + 0.04 + 0.03) USD × 11
+    expect(costNok({ input_tokens: 10_000, output_tokens: 2_000, server_tool_use: { web_search_requests: 3 } })).toBeCloseTo(1.21, 2);
+  });
+});

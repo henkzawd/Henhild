@@ -1,18 +1,155 @@
-import { CalendarDays } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, ChefHat, ChevronRight, ShoppingCart } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { EmptyState } from "@/components/ui/empty-state";
+import { PushSetup } from "@/components/push-setup";
 import { requireProfile } from "@/lib/session";
-import { formatLongDate, greeting } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { formatLongDate, greeting, todayInOslo } from "@/lib/dates";
+import { describeTime } from "@/lib/recipes/time";
+import { dinnerTitle, todaySummary } from "@/lib/today";
+import type { HouseholdEvent } from "@/lib/calendar/server";
+import { TodayTasks } from "./today-tasks";
 
 export default async function TodayPage() {
   const profile = await requireProfile();
   const firstName = profile.display_name.split(" ")[0];
+  const now = new Date();
+  const today = todayInOslo(now);
+  const supabase = await createClient();
+  const s = await todaySummary(supabase, createAdminClient(), profile.household_id, profile.id, today);
+  const { count: calendarCount } = await supabase.from("calendar_feeds").select("id", { count: "exact", head: true });
+  const time = describeTime(s.dinner?.recipe?.total_minutes ?? null, s.dinner?.recipe?.active_minutes ?? null);
+  const tomorrow = dinnerTitle(s.dinnerTomorrow);
+
   return (
     <>
-      <PageHeader subtitle={formatLongDate(new Date())} title={`${greeting(new Date())}, ${firstName}`} />
-      <EmptyState icon={<CalendarDays />} title="Dagens oversikt kommer her">
-        Kalender, oppgaver, handlelisten og varsler samles på denne siden etter hvert.
-      </EmptyState>
+      <PageHeader subtitle={formatLongDate(now)} title={`${greeting(now)}, ${firstName}`} />
+      <div className="space-y-6 px-5 pb-10">
+        <PushSetup compact />
+
+        <Section title="Middag" href="/mat" icon={<ChefHat />}>
+          {s.dinner ? (
+            <Link
+              href={s.dinner.recipe ? `/mat/oppskrifter/${s.dinner.recipe.id}` : "/mat"}
+              className="block rounded-lg border border-border bg-surface p-4 active:bg-muted"
+            >
+              <p className="text-lg font-medium">{dinnerTitle(s.dinner)}</p>
+              {time && (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {time.total} min{time.active !== null && time.waiting ? ` · ${time.active} min aktiv` : ""}
+                  {time.label ? ` · ${time.label.toLowerCase()}` : ""}
+                </p>
+              )}
+              {s.dinner.note && <p className="mt-1 text-sm text-muted-foreground">{s.dinner.note}</p>}
+            </Link>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Ingen middag planlagt i dag.{" "}
+              <Link href="/mat" className="underline">
+                Se ukesmenyen
+              </Link>
+            </p>
+          )}
+          {tomorrow && <p className="mt-2 text-sm text-muted-foreground">I morgen: {tomorrow}</p>}
+        </Section>
+
+        <Section title="Oppgaver i dag" href="/oppgaver">
+          {s.tasks.length ? (
+            <TodayTasks
+              tasks={s.tasks.slice(0, 8).map((t) => ({ id: t.id, title: t.title, due: t.snoozed_until ?? t.due_at }))}
+              today={today}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Ingenting som haster i dag.</p>
+          )}
+          {s.tasks.length > 8 && (
+            <Link href="/oppgaver" className="mt-2 block text-sm underline">
+              {s.tasks.length - 8} til …
+            </Link>
+          )}
+        </Section>
+
+        <Section title="Kalender" icon={<CalendarDays />} href={calendarCount ? undefined : "/innstillinger/kalender"}>
+          {!calendarCount ? (
+            <Link href="/innstillinger/kalender" className="block rounded-lg border border-dashed border-border p-4 text-sm">
+              <span className="font-medium">Koble til kalenderen</span>
+              <span className="block text-muted-foreground">
+                Se dagens avtaler her, og få ukesmenyer som passer med kveldene deres.
+              </span>
+            </Link>
+          ) : (
+            <>
+              <Events events={s.eventsToday} empty="Ingen avtaler i dag." />
+              {s.eventsTomorrow.length > 0 && (
+                <>
+                  <p className="mb-1 mt-4 text-sm text-muted-foreground">I morgen</p>
+                  <Events events={s.eventsTomorrow} />
+                </>
+              )}
+            </>
+          )}
+        </Section>
+
+        <Link
+          href="/handleliste"
+          className="flex items-center gap-3 rounded-lg border border-border bg-surface p-4 active:bg-muted"
+        >
+          <ShoppingCart className="size-5 text-muted-foreground" strokeWidth={1.5} />
+          <span className="flex-1">
+            {s.shoppingLeft ? `${s.shoppingLeft} ${s.shoppingLeft === 1 ? "vare" : "varer"} på handlelisten` : "Handlelisten er tom"}
+          </span>
+          <ChevronRight className="size-5 text-muted-foreground" strokeWidth={1.5} />
+        </Link>
+      </div>
     </>
+  );
+}
+
+function Section({
+  title,
+  href,
+  icon,
+  children,
+}: {
+  title: string;
+  href?: string;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="flex items-center gap-2 text-lg font-medium [&_svg]:size-5 [&_svg]:text-muted-foreground">
+          {icon}
+          {title}
+        </h2>
+        {href && (
+          <Link href={href} className="text-sm text-muted-foreground underline">
+            Se alle
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Events({ events, empty }: { events: HouseholdEvent[]; empty?: string }) {
+  if (!events.length) return empty ? <p className="text-sm text-muted-foreground">{empty}</p> : null;
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+      {events.map((e, i) => (
+        <li key={i} className="flex gap-3 px-4 py-3">
+          <span className="w-12 shrink-0 text-sm tabular-nums text-muted-foreground">{e.time ?? "Hele dagen"}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block">{e.title}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {[e.owner, e.location].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
