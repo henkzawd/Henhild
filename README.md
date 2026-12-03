@@ -58,13 +58,13 @@ Google») og **Vercel** (der appen kjører). Det tar rundt 30 minutter.
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Nøkkelen som starter med `sb_publishable_` |
    | `SUPABASE_SECRET_KEY` | Nøkkelen som starter med `sb_secret_`. Hemmelig, del den aldri. |
 
-4. Trykk **Deploy**. Når det er ferdig, får du en adresse som `https://familie-xxx.vercel.app`.
+4. Trykk **Deploy**. Appen ligger på `https://3skift.vercel.app`.
 
 ### 5. Fortell Supabase hvor appen bor
 
 1. I Supabase: **Authentication → URL Configuration**.
-2. Sett **Site URL** til Vercel-adressen din, for eksempel `https://familie-xxx.vercel.app`.
-3. Under **Redirect URLs**, legg til `https://familie-xxx.vercel.app/auth/callback`.
+2. Sett **Site URL** til `https://3skift.vercel.app`.
+3. Under **Redirect URLs**, legg til `https://3skift.vercel.app/auth/callback`.
 
 ### 6. Prøv appen
 
