@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  ReceiptText,
   Check,
   ChevronDown,
   CloudOff,
@@ -262,9 +263,20 @@ export function ShoppingList(props: Props) {
           </p>
           <h1 className="truncate text-3xl font-medium">{store ? "I butikken" : activeList.name}</h1>
         </div>
-        <Button variant={store ? "primary" : "outline"} size="sm" onClick={() => setStore(!store)} aria-pressed={store}>
-          <ShoppingCart /> {store ? "Ferdig" : "I butikken"}
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          {!store && (
+            <Link
+              href="/handleliste/kvitteringer"
+              aria-label="Kvitteringer"
+              className="grid size-10 place-items-center rounded-md border border-border bg-surface"
+            >
+              <ReceiptText className="size-5" strokeWidth={1.5} />
+            </Link>
+          )}
+          <Button variant={store ? "primary" : "outline"} size="sm" onClick={() => setStore(!store)} aria-pressed={store}>
+            <ShoppingCart /> {store ? "Ferdig" : "I butikken"}
+          </Button>
+        </div>
       </header>
 
       {!store && props.lists.length > 0 && <ListTabs lists={props.lists} activeId={listId} />}

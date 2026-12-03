@@ -11,6 +11,8 @@ import { describeTime } from "@/lib/recipes/time";
 import { dinnerTitle, todaySummary } from "@/lib/today";
 import type { HouseholdEvent } from "@/lib/calendar/server";
 import { TodayTasks } from "./today-tasks";
+import { QuickAdd } from "./quick-add";
+import { hasAnthropicKey } from "@/lib/ai/config";
 
 export default async function TodayPage() {
   const profile = await requireProfile();
@@ -27,6 +29,7 @@ export default async function TodayPage() {
     <>
       <PageHeader subtitle={formatLongDate(now)} title={`${greeting(now)}, ${firstName}`} />
       <div className="space-y-6 px-5 pb-10">
+        <QuickAdd claude={hasAnthropicKey()} />
         <PushSetup compact />
 
         <Section title="Middag" href="/mat" icon={<ChefHat />}>
