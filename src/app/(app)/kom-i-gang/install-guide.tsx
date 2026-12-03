@@ -31,7 +31,7 @@ export function InstallGuide() {
         <div>
           <p className="font-medium">Appen er installert</p>
           <p className="text-sm text-muted-foreground">
-            Du åpner den fra Hjem-skjermen. Varsler kan slås på når oppgaver er på plass.
+            Du åpner den fra Hjem-skjermen. Slå på varsler under Mer → Innstillinger.
           </p>
         </div>
       </div>
