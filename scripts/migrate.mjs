@@ -22,6 +22,12 @@ async function query(sql) {
   return text ? JSON.parse(text) : [];
 }
 
+// Shown in the log so the app server can be placed close to the database.
+try {
+  const res = await fetch(`https://api.supabase.com/v1/projects/${ref}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.ok) console.log(`Databasen står i region: ${(await res.json()).region}`);
+} catch {}
+
 const quote = (s) => `'${s.replace(/'/g, "''")}'`;
 
 await query(`
