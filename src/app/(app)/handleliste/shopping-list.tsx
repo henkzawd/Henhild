@@ -494,6 +494,56 @@ function AddField({
   );
 }
 
+/** Swipe right to tick off: the row follows the finger, and past 90 px it counts. */
+function useSwipe(onSwipe: () => void) {
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startRef = useRef<{ x: number; y: number; locked: "x" | "y" | null } | null>(null);
+  const moved = useRef(false);
+  const handlers = {
+    // A sideways drag must not also count as a tap on the row.
+    onClickCapture: (e: React.MouseEvent) => {
+      if (!moved.current) return;
+      moved.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      startRef.current = { x: e.clientX, y: e.clientY, locked: null };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const s = startRef.current;
+      if (!s) return;
+      const mx = e.clientX - s.x;
+      const my = e.clientY - s.y;
+      if (!s.locked && (Math.abs(mx) > 8 || Math.abs(my) > 8)) {
+        s.locked = Math.abs(mx) > Math.abs(my) ? "x" : "y";
+        // Keep getting moves even if the finger slides off the row.
+        if (s.locked === "x") (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+      }
+      if (s.locked !== "x") return;
+      setDragging(true);
+      setDx(Math.max(0, Math.min(mx, 160)));
+    },
+    onPointerUp: () => {
+      moved.current = startRef.current?.locked === "x";
+      if (moved.current) setTimeout(() => (moved.current = false), 400);
+      const done = startRef.current?.locked === "x" && dx > 90;
+      startRef.current = null;
+      setDragging(false);
+      setDx(0);
+      if (done) onSwipe();
+    },
+    onPointerCancel: () => {
+      startRef.current = null;
+      setDragging(false);
+      setDx(0);
+    },
+  };
+  return { dx, dragging, handlers };
+}
+
 function Row({
   item,
   categories,
@@ -515,9 +565,21 @@ function Row({
 }) {
   const isOpen = openId === item.id;
   const step = item.unit === "g" || item.unit === "ml" ? 100 : item.unit === "dl" ? 1 : 1;
+  const swipe = useSwipe(() => toggle(item));
   return (
-    <li>
-      <div className={cn("flex items-center gap-3 px-4", store ? "min-h-16" : "min-h-14")}>
+    <li className="relative overflow-hidden">
+      <div
+        aria-hidden
+        className="absolute inset-y-0 left-0 flex items-center bg-success/15 pl-5 text-success"
+        style={{ width: Math.max(0, swipe.dx) }}
+      >
+        {swipe.dx > 40 && <Check className="size-5" />}
+      </div>
+      <div
+        {...swipe.handlers}
+        style={{ transform: swipe.dx ? `translateX(${swipe.dx}px)` : undefined, touchAction: "pan-y" }}
+        className={cn("relative flex items-center gap-3 bg-surface px-4", !swipe.dragging && "transition-transform", store ? "min-h-16" : "min-h-14")}
+      >
         <button
           type="button"
           onClick={() => toggle(item)}

@@ -78,3 +78,24 @@ describe("calendar", () => {
     expect(events.find((e) => e.title === "Sent møte")).toMatchObject({ startDate: "2026-12-11", time: "00:00" });
   });
 });
+
+import { buildIcs } from "@/lib/calendar/ics";
+
+describe("calendar feed", () => {
+  it("writes a feed our own reader understands", () => {
+    const ics = buildIcs("Middag", [
+      {
+        uid: "a@3skift",
+        start: new Date("2026-12-12T16:00:00Z"),
+        end: new Date("2026-12-12T16:45:00Z"),
+        title: "Middag: Fiskegrateng, ris og gulrøtter",
+        description: "45 min; 15 min aktiv\nhttps://3skift.vercel.app/mat/oppskrifter/abc",
+        url: "https://3skift.vercel.app/mat/oppskrifter/abc",
+      },
+    ]);
+    expect(ics.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+    const events = eventsFromIcs(ics, "2026-12-12", "2026-12-12");
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ title: "Middag: Fiskegrateng, ris og gulrøtter", time: "17:00" });
+  });
+});

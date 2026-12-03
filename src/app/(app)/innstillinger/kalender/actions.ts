@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { normalizeIcsUrl, eventsFromIcs } from "@/lib/calendar/parse";
 import { todayInOslo, addDays } from "@/lib/dates";
+import { hashToken, newToken } from "@/lib/mcp/server";
 
 export type CalendarResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -40,4 +41,21 @@ export async function removeCalendar(id: string) {
   await supabase.from("calendar_feeds").delete().eq("id", id);
   revalidatePath("/innstillinger/kalender");
   revalidatePath("/");
+}
+
+/** A private address for the Middag or Oppgaver calendar. Shown once; an older one for the same kind stops working. */
+export async function createIcsFeed(kind: "middag" | "oppgaver") {
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  await supabase
+    .from("ics_feeds")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("user_id", profile.id)
+    .eq("kind", kind)
+    .is("revoked_at", null);
+  const token = newToken().replace(/^3sk_/, "3kal_");
+  const { error } = await supabase.from("ics_feeds").insert({ kind, token_hash: hashToken(token) });
+  if (error) return { ok: false as const, error: "Kunne ikke lage adressen." };
+  revalidatePath("/innstillinger/kalender");
+  return { ok: true as const, token };
 }
