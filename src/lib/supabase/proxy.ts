@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseOrigin } from "./url";
 
 /** Paths reachable without signing in. */
 const PUBLIC_PATHS = ["/logg-inn", "/auth", "/ikke-tilgang", "/temaer", "/offline"];
@@ -12,7 +13,7 @@ export function isPublicPath(pathname: string) {
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = supabaseOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) {
     // Not configured yet: let public pages render, send everything else to the sign-in page,

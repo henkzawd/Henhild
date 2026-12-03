@@ -72,3 +72,13 @@ describe("week helpers", () => {
     expect(weekNumber("2027-01-01")).toBe(53);
   });
 });
+
+import { supabaseOrigin } from "@/lib/supabase/url";
+
+describe("supabaseOrigin", () => {
+  it("strips a copied API path", () => {
+    expect(supabaseOrigin("https://abc.supabase.co/rest/v1/")).toBe("https://abc.supabase.co");
+    expect(supabaseOrigin(" https://abc.supabase.co ")).toBe("https://abc.supabase.co");
+    expect(supabaseOrigin(undefined)).toBeUndefined();
+  });
+});
