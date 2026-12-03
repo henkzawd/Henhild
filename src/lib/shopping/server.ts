@@ -3,17 +3,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildShoppingFromMenu, type MenuEntryInput, type MenuIngredient } from "./from-menu";
 
 /** The household's main list (first one). Creates it if the household has none. */
-export async function mainListId(supabase: SupabaseClient): Promise<string | null> {
-  const { data } = await supabase
-    .from("shopping_lists")
-    .select("id")
-    .eq("archived", false)
+export async function mainListId(supabase: SupabaseClient, householdId?: string): Promise<string | null> {
+  let query = supabase.from("shopping_lists").select("id").eq("archived", false);
+  // The server client (Claude connector) sees every household, so it must say which.
+  if (householdId) query = query.eq("household_id", householdId);
+  const { data } = await query
     .order("position")
     .order("created_at")
     .limit(1)
     .maybeSingle();
   if (data) return data.id;
-  const { data: created } = await supabase.from("shopping_lists").insert({ name: "Handleliste" }).select("id").single();
+  const { data: created } = await supabase
+    .from("shopping_lists")
+    .insert({ name: "Handleliste", ...(householdId ? { household_id: householdId } : {}) })
+    .select("id")
+    .single();
   return created?.id ?? null;
 }
 
@@ -36,6 +40,7 @@ export async function syncMenuToList(
   supabase: SupabaseClient,
   planId: string,
   source: "menu" | "claude" = "menu",
+  householdId?: string,
 ): Promise<{ added: number } | { error: string }> {
   const { data, error } = await supabase
     .from("meal_plans")
@@ -59,7 +64,7 @@ export async function syncMenuToList(
       ingredients: e.recipe!.ingredients.map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) })),
     }));
 
-  const listId = await mainListId(supabase);
+  const listId = await mainListId(supabase, householdId);
   if (!listId) return { error: "Fant ingen handleliste." };
 
   await supabase.from("shopping_items").delete().eq("meal_plan_id", planId).eq("checked", false);
@@ -67,7 +72,15 @@ export async function syncMenuToList(
   if (drafts.length) {
     const { error: insertError } = await supabase
       .from("shopping_items")
-      .insert(drafts.map((d) => ({ ...d, list_id: listId, meal_plan_id: planId, source })));
+      .insert(
+        drafts.map((d) => ({
+          ...d,
+          list_id: listId,
+          meal_plan_id: planId,
+          source,
+          ...(householdId ? { household_id: householdId } : {}),
+        })),
+      );
     if (insertError) return { error: "Kunne ikke lage handlelisten." };
   }
   return { added: drafts.filter((d) => !d.optional).length };

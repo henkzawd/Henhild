@@ -1,0 +1,515 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDays, mondayOf, todayInOslo } from "@/lib/dates";
+import { formatQuantity } from "@/lib/recipes/servings";
+import { itemKey, parseQuickInput } from "@/lib/shopping/parse-input";
+import { mainListId, syncMenuToList } from "@/lib/shopping/server";
+import { completeTask, TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
+import { describeRecurrence, fromOsloParts, osloParts, type Recurrence } from "@/lib/tasks/recurrence";
+import { describeDue, osloDate } from "@/lib/tasks/group";
+import { sendPush } from "@/lib/push/server";
+
+export type McpContext = { admin: SupabaseClient; householdId: string; userId: string };
+
+type Json = Record<string, unknown>;
+type Tool = {
+  name: string;
+  description: string;
+  inputSchema: Json;
+  run: (ctx: McpContext, args: Json) => Promise<unknown>;
+};
+
+class ToolError extends Error {}
+
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+async function log(ctx: McpContext, action: string, entity: string, entityId: string | null, details: Json = {}) {
+  await ctx.admin.from("activity_log").insert({
+    household_id: ctx.householdId,
+    user_id: ctx.userId,
+    source: "claude",
+    action,
+    entity,
+    entity_id: entityId,
+    details,
+  });
+}
+
+async function members(ctx: McpContext) {
+  const { data } = await ctx.admin
+    .from("profiles")
+    .select("id, display_name")
+    .eq("household_id", ctx.householdId)
+    .order("created_at");
+  return (data ?? []) as { id: string; display_name: string }[];
+}
+
+async function findList(ctx: McpContext, name: string | null) {
+  if (!name) {
+    const id = await mainListId(ctx.admin, ctx.householdId);
+    if (!id) throw new ToolError("Fant ingen handleliste.");
+    return id;
+  }
+  const { data } = await ctx.admin
+    .from("shopping_lists")
+    .select("id, name")
+    .eq("household_id", ctx.householdId)
+    .eq("archived", false)
+    .ilike("name", name);
+  if (!data?.length) throw new ToolError(`Fant ingen liste som heter «${name}».`);
+  return data[0].id as string;
+}
+
+/** "2026-12-24 18:00" or "2026-12-24" in Oslo time, or a full ISO timestamp. */
+function parseWhen(value: string | null): string | null {
+  if (!value) return null;
+  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/);
+  if (m) {
+    return fromOsloParts({ year: +m[1], month: +m[2], day: +m[3], hour: m[4] ? +m[4] : 18, minute: m[5] ? +m[5] : 0 }).toISOString();
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) throw new ToolError(`Forstår ikke tidspunktet «${value}». Bruk ÅÅÅÅ-MM-DD TT:MM.`);
+  return d.toISOString();
+}
+
+const RECURRENCES: Recurrence[] = ["none", "daily", "weekly", "monthly", "yearly", "after_done"];
+
+export const TOOLS: Tool[] = [
+  {
+    name: "hent_handleliste",
+    description:
+      "Henter det som står igjen på familiens handleliste, sortert etter avdeling i butikken. Varer merket «kan droppes» er valgfrie (ofte ting vi har fra før).",
+    inputSchema: {
+      type: "object",
+      properties: { liste: { type: "string", description: "Navn på listen. Utelat for hovedlisten." } },
+    },
+    run: async (ctx, args) => {
+      const listId = await findList(ctx, str(args.liste));
+      const [{ data: items }, { data: cats }, { data: lists }] = await Promise.all([
+        ctx.admin
+          .from("shopping_items")
+          .select("name, quantity, unit, category, optional, alternatives, note")
+          .eq("list_id", listId)
+          .eq("checked", false),
+        ctx.admin.from("categories").select("slug, name, store_order").order("store_order"),
+        ctx.admin.from("shopping_lists").select("name").eq("household_id", ctx.householdId).eq("archived", false),
+      ]);
+      const order = new Map((cats ?? []).map((c) => [c.slug, c]));
+      const sorted = (items ?? []).sort(
+        (a, b) => (order.get(a.category)?.store_order ?? 999) - (order.get(b.category)?.store_order ?? 999),
+      );
+      return {
+        alle_lister: (lists ?? []).map((l) => l.name),
+        varer: sorted.map((i) => ({
+          navn: i.name,
+          mengde: i.quantity !== null ? formatQuantity(Number(i.quantity), i.unit) : null,
+          avdeling: order.get(i.category)?.name ?? "Annet",
+          kan_droppes: i.optional,
+          alternativer: i.alternatives,
+          notat: i.note,
+        })),
+      };
+    },
+  },
+  {
+    name: "legg_til_varer",
+    description:
+      "Legger varer på handlelisten. Hver vare kan ha mengde først, f.eks. «2 l melk», «500 g kjøttdeig», «bananer». Varer som allerede står på listen slås sammen.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        varer: { type: "array", items: { type: "string" }, description: "Én vare per element." },
+        liste: { type: "string", description: "Navn på listen. Utelat for hovedlisten." },
+      },
+      required: ["varer"],
+    },
+    run: async (ctx, args) => {
+      const raw = Array.isArray(args.varer) ? args.varer.filter((v): v is string => typeof v === "string") : [];
+      if (!raw.length) throw new ToolError("Ingen varer oppgitt.");
+      const listId = await findList(ctx, str(args.liste));
+      const { data: existing } = await ctx.admin
+        .from("shopping_items")
+        .select("id, name, unit, quantity")
+        .eq("list_id", listId)
+        .eq("checked", false);
+      const added: string[] = [];
+      for (const item of raw.flatMap((r) => parseQuickInput(r))) {
+        const same = (existing ?? []).find((e) => itemKey(e.name, e.unit) === itemKey(item.name, item.unit));
+        if (same) {
+          const quantity =
+            same.quantity !== null && item.quantity !== null ? Number(same.quantity) + item.quantity : (item.quantity ?? same.quantity);
+          await ctx.admin.from("shopping_items").update({ quantity, optional: false }).eq("id", same.id);
+        } else {
+          await ctx.admin.from("shopping_items").insert({
+            household_id: ctx.householdId,
+            list_id: listId,
+            name: item.name,
+            quantity: item.quantity,
+            unit: item.unit,
+            category: item.category,
+            source: "claude",
+            created_by: ctx.userId,
+          });
+        }
+        added.push(item.name);
+      }
+      await log(ctx, "added_items", "shopping_list", listId, { items: added });
+      return { lagt_til: added };
+    },
+  },
+  {
+    name: "huk_av_vare",
+    description: "Huker av en vare på handlelisten (markerer den som kjøpt).",
+    inputSchema: {
+      type: "object",
+      properties: { navn: { type: "string" }, liste: { type: "string" } },
+      required: ["navn"],
+    },
+    run: async (ctx, args) => {
+      const name = str(args.navn);
+      if (!name) throw new ToolError("Mangler navn på varen.");
+      const listId = await findList(ctx, str(args.liste));
+      const { data } = await ctx.admin
+        .from("shopping_items")
+        .select("id, name")
+        .eq("list_id", listId)
+        .eq("checked", false)
+        .ilike("name", `%${name.replace(/[%_]/g, "")}%`);
+      const match = (data ?? []).find((d) => d.name.toLowerCase() === name.toLowerCase()) ?? data?.[0];
+      if (!match) throw new ToolError(`Fant ikke «${name}» på listen.`);
+      await ctx.admin.from("shopping_items").update({ checked: true, checked_by: ctx.userId }).eq("id", match.id);
+      await log(ctx, "checked_item", "shopping_item", match.id, { name: match.name });
+      return { huket_av: match.name };
+    },
+  },
+  {
+    name: "hent_oppgaver",
+    description: "Henter åpne oppgaver i husstanden med forfallstid, hvem som har ansvaret og hvor ofte de gjentas. Private oppgaver tas ikke med.",
+    inputSchema: { type: "object", properties: {} },
+    run: async (ctx) => {
+      const [{ data }, people] = await Promise.all([
+        ctx.admin
+          .from("tasks")
+          .select(TASK_COLUMNS)
+          .eq("household_id", ctx.householdId)
+          .is("completed_at", null)
+          .or(`is_private.eq.false,created_by.eq.${ctx.userId}`)
+          .order("due_at", { nullsFirst: false }),
+        members(ctx),
+      ]);
+      const today = todayInOslo();
+      const name = (id: string | null) => people.find((p) => p.id === id)?.display_name ?? null;
+      return ((data ?? []) as TaskRow[]).map((t) => {
+        const due = t.snoozed_until ?? t.due_at;
+        return {
+          id: t.id,
+          tittel: t.title,
+          forfaller: due ? describeDue(due, today) : null,
+          forfaller_dato: due ? osloDate(due) : null,
+          forfalt: due ? osloDate(due) < today : false,
+          gjentas: describeRecurrence(t.recurrence, t.recurrence_interval),
+          ansvarlig: t.rotate ? `${name(t.assignee_id)} (bytter på)` : (name(t.assignee_id) ?? "Begge"),
+          notat: t.notes,
+        };
+      });
+    },
+  },
+  {
+    name: "opprett_oppgave",
+    description:
+      "Lager en oppgave, eventuelt gjentakende og med påminnelse på telefonen. Gjentakelse: none, daily, weekly, monthly, yearly (fast rytme fra første dato) eller after_done (intervall = antall dager etter at den sist ble gjort).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tittel: { type: "string" },
+        forfall: { type: "string", description: "Når den skal gjøres, «ÅÅÅÅ-MM-DD TT:MM» i norsk tid. Valgfritt for engangsoppgaver." },
+        gjentakelse: { type: "string", enum: RECURRENCES },
+        intervall: { type: "integer", minimum: 1, description: "Hver N-te dag/uke/måned/år, eller dager etter sist for after_done." },
+        ansvarlig: { type: "string", description: "Fornavn på den som har ansvaret, «begge» eller «bytt på»." },
+        paaminnelse: { type: "boolean", description: "Send push-varsel når den forfaller. Standard: ja hvis forfall er satt." },
+        notat: { type: "string" },
+      },
+      required: ["tittel"],
+    },
+    run: async (ctx, args) => {
+      const title = str(args.tittel);
+      if (!title) throw new ToolError("Oppgaven trenger en tittel.");
+      const due = parseWhen(str(args.forfall));
+      const recurrence = (RECURRENCES as string[]).includes(String(args.gjentakelse)) ? (args.gjentakelse as Recurrence) : "none";
+      if (recurrence !== "none" && !due) throw new ToolError("Gjentakende oppgaver trenger en første dato (forfall).");
+      const who = (str(args.ansvarlig) ?? "begge").toLowerCase();
+      const people = await members(ctx);
+      const person = people.find((p) => p.display_name.toLowerCase().startsWith(who));
+      const rotate = who.startsWith("bytt");
+      const { data, error } = await ctx.admin
+        .from("tasks")
+        .insert({
+          household_id: ctx.householdId,
+          title,
+          notes: str(args.notat),
+          due_at: due,
+          recurrence,
+          recurrence_interval: Math.max(1, int(args.intervall) ?? 1),
+          assignee_id: rotate ? ctx.userId : (person?.id ?? null),
+          rotate,
+          remind: typeof args.paaminnelse === "boolean" ? args.paaminnelse : !!due,
+          source: "claude",
+          created_by: ctx.userId,
+        })
+        .select("id")
+        .single();
+      if (error || !data) throw new ToolError("Kunne ikke lagre oppgaven.");
+      await log(ctx, "created_task", "task", data.id, { title });
+      return { opprettet: title, id: data.id };
+    },
+  },
+  {
+    name: "fullfor_oppgave",
+    description: "Markerer en oppgave som gjort. Gjentakende oppgaver flyttes til neste gang.",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string" }, tittel: { type: "string", description: "Brukes hvis id ikke er kjent." } },
+    },
+    run: async (ctx, args) => {
+      let query = ctx.admin.from("tasks").select(TASK_COLUMNS).eq("household_id", ctx.householdId).is("completed_at", null);
+      const id = str(args.id);
+      const title = str(args.tittel);
+      if (id) query = query.eq("id", id);
+      else if (title) query = query.ilike("title", `%${title.replace(/[%_]/g, "")}%`);
+      else throw new ToolError("Oppgi id eller tittel.");
+      const { data } = await query.limit(1);
+      const task = data?.[0] as TaskRow | undefined;
+      if (!task || (task.is_private && task.created_by !== ctx.userId)) throw new ToolError("Fant ikke oppgaven.");
+      await completeTask(ctx.admin, task, ctx.userId);
+      await log(ctx, "completed_task", "task", task.id, { title: task.title });
+      return { gjort: task.title };
+    },
+  },
+  {
+    name: "hent_oppskrifter",
+    description:
+      "Henter familiens oppskrifter med tid (total og aktiv), vanskelighetsgrad, karakter (1–5), hvor ofte og når de sist ble laget, om de er prioritert neste uke, og ingrediensene. Bruk dette når du lager ukesmeny: velg retter som deler ingredienser, og varier.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        sok: { type: "string", description: "Del av navnet eller en merkelapp, f.eks. «fisk»." },
+        maks_aktiv_tid: { type: "integer", description: "Bare retter med høyst så mange minutter aktiv tid." },
+        bare_enkle: { type: "boolean" },
+      },
+    },
+    run: async (ctx, args) => {
+      const [{ data: recipes }, { data: stats }, { data: ings }] = await Promise.all([
+        ctx.admin
+          .from("recipes")
+          .select("id, title, description, total_minutes, active_minutes, difficulty, tags, priority")
+          .eq("household_id", ctx.householdId)
+          .eq("archived", false)
+          .order("title"),
+        ctx.admin.from("recipe_stats").select("*").eq("household_id", ctx.householdId),
+        ctx.admin.from("recipe_ingredients").select("recipe_id, name, optional").eq("household_id", ctx.householdId),
+      ]);
+      const search = str(args.sok)?.toLowerCase();
+      const maxActive = int(args.maks_aktiv_tid);
+      return (recipes ?? [])
+        .filter((r) => !search || r.title.toLowerCase().includes(search) || (r.tags as string[]).some((t) => t.includes(search)))
+        .filter((r) => maxActive === null || (r.active_minutes ?? r.total_minutes ?? 999) <= maxActive)
+        .filter((r) => !args.bare_enkle || r.difficulty === "enkel")
+        .map((r) => {
+          const s = (stats ?? []).find((x) => x.recipe_id === r.id);
+          return {
+            id: r.id,
+            tittel: r.title,
+            beskrivelse: r.description,
+            total_min: r.total_minutes,
+            aktiv_min: r.active_minutes,
+            vanskelighet: r.difficulty,
+            merkelapper: r.tags,
+            prioritert_neste_uke: r.priority === "next_week",
+            karakter: s?.avg_rating ?? null,
+            laget_antall: s?.times_cooked ?? 0,
+            sist_laget: s?.last_cooked_on ?? null,
+            ingredienser: (ings ?? []).filter((i) => i.recipe_id === r.id && !i.optional).map((i) => i.name),
+          };
+        });
+    },
+  },
+  {
+    name: "hent_ukesmeny",
+    description: "Henter ukesmenyen for en uke (mandag–søndag) med status: draft (forslag), approved (godkjent) eller shopped.",
+    inputSchema: {
+      type: "object",
+      properties: { uke_start: { type: "string", description: "Mandag i uka, ÅÅÅÅ-MM-DD. Utelat for neste uke." } },
+    },
+    run: async (ctx, args) => {
+      const start = str(args.uke_start) ?? addDays(mondayOf(todayInOslo()), 7);
+      if (!DATE.test(start)) throw new ToolError("uke_start må være ÅÅÅÅ-MM-DD.");
+      const { data } = await ctx.admin
+        .from("meal_plans")
+        .select("id, week_start, status, source, notes, entries:meal_plan_entries(date, title, note, adults, children, recipe:recipes(id, title))")
+        .eq("household_id", ctx.householdId)
+        .eq("week_start", mondayOf(start))
+        .maybeSingle();
+      return data ?? { uke_start: mondayOf(start), melding: "Ingen meny for denne uka ennå." };
+    },
+  },
+  {
+    name: "lagre_ukesmeny_forslag",
+    description:
+      "Lagrer et forslag til ukesmeny som familien kan godkjenne eller endre i appen, og sender et varsel til begge. Hver dag har enten oppskrift_id (fra hent_oppskrifter) eller en fritekst-tittel (f.eks. «Fiskepinner og råkost» eller «Rester»). Bruk voksne/barn for dager der bare én forelder er hjemme. Kan ikke overskrive en meny som allerede er godkjent.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        uke_start: { type: "string", description: "Mandag i uka, ÅÅÅÅ-MM-DD." },
+        dager: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              dato: { type: "string" },
+              oppskrift_id: { type: "string" },
+              tittel: { type: "string" },
+              notat: { type: "string", description: "F.eks. «Henrik på julebord: enkel middag for én voksen + barn»." },
+              voksne: { type: "integer", minimum: 0 },
+              barn: { type: "integer", minimum: 0 },
+            },
+            required: ["dato"],
+          },
+        },
+        notat: { type: "string", description: "Kort begrunnelse for menyen som vises i appen." },
+      },
+      required: ["uke_start", "dager"],
+    },
+    run: async (ctx, args) => {
+      const start = str(args.uke_start);
+      if (!start || !DATE.test(start)) throw new ToolError("uke_start må være ÅÅÅÅ-MM-DD.");
+      const week = mondayOf(start);
+      const days = Array.isArray(args.dager) ? (args.dager as Json[]) : [];
+      if (!days.length) throw new ToolError("Ingen dager i forslaget.");
+
+      const { data: existing } = await ctx.admin
+        .from("meal_plans")
+        .select("id, status")
+        .eq("household_id", ctx.householdId)
+        .eq("week_start", week)
+        .maybeSingle();
+      if (existing && existing.status !== "draft") {
+        throw new ToolError("Menyen for denne uka er allerede godkjent. Be familien endre den i appen.");
+      }
+      const { data: plan, error } = await ctx.admin
+        .from("meal_plans")
+        .upsert(
+          { household_id: ctx.householdId, week_start: week, status: "draft", source: "claude", notes: str(args.notat), created_by: ctx.userId },
+          { onConflict: "household_id,week_start" },
+        )
+        .select("id")
+        .single();
+      if (error || !plan) throw new ToolError("Kunne ikke lagre menyen.");
+
+      const { data: recipes } = await ctx.admin.from("recipes").select("id").eq("household_id", ctx.householdId);
+      const known = new Set((recipes ?? []).map((r) => r.id));
+      const rows = days
+        .map((d) => {
+          const date = str(d.dato);
+          const recipeId = str(d.oppskrift_id);
+          const title = str(d.tittel);
+          if (!date || !DATE.test(date) || date < week || date > addDays(week, 6)) return null;
+          if (!(recipeId && known.has(recipeId)) && !title) return null;
+          return {
+            plan_id: plan.id,
+            household_id: ctx.householdId,
+            date,
+            recipe_id: recipeId && known.has(recipeId) ? recipeId : null,
+            title: recipeId && known.has(recipeId) ? null : title,
+            note: str(d.notat),
+            adults: int(d.voksne) ?? 2,
+            children: int(d.barn) ?? 1,
+          };
+        })
+        .filter((r): r is NonNullable<typeof r> => r !== null);
+      if (!rows.length) throw new ToolError("Ingen gyldige dager. Sjekk datoer og oppskrift-id-er.");
+
+      await ctx.admin.from("meal_plan_entries").delete().eq("plan_id", plan.id).in("date", rows.map((r) => r.date));
+      await ctx.admin.from("meal_plan_entries").insert(rows);
+      await log(ctx, "proposed_menu", "meal_plan", plan.id, { days: rows.length });
+
+      const people = await members(ctx);
+      await sendPush(
+        ctx.admin,
+        people.map((p) => p.id),
+        { title: "Ukesmenyen er klar", body: "Se over forslaget og godkjenn, så lages handlelisten.", url: "/mat", tag: `menu-${week}` },
+      );
+      return { lagret: rows.length, uke_start: week, status: "draft" };
+    },
+  },
+  {
+    name: "godkjenn_ukesmeny",
+    description: "Godkjenner ukesmenyen og lager handlelisten fra den. Bruk bare når familien har sagt at menyen er godkjent.",
+    inputSchema: {
+      type: "object",
+      properties: { uke_start: { type: "string", description: "Mandag i uka, ÅÅÅÅ-MM-DD." } },
+      required: ["uke_start"],
+    },
+    run: async (ctx, args) => {
+      const start = str(args.uke_start);
+      if (!start || !DATE.test(start)) throw new ToolError("uke_start må være ÅÅÅÅ-MM-DD.");
+      const { data: plan } = await ctx.admin
+        .from("meal_plans")
+        .select("id")
+        .eq("household_id", ctx.householdId)
+        .eq("week_start", mondayOf(start))
+        .maybeSingle();
+      if (!plan) throw new ToolError("Fant ingen meny for den uka.");
+      await ctx.admin.from("meal_plans").update({ status: "approved" }).eq("id", plan.id);
+      const res = await syncMenuToList(ctx.admin, plan.id, "claude", ctx.householdId);
+      await log(ctx, "approved_menu", "meal_plan", plan.id);
+      if ("error" in res) throw new ToolError(res.error);
+      return { godkjent: true, varer_lagt_til: res.added };
+    },
+  },
+  {
+    name: "hent_dagens_brief",
+    description: "Kort oversikt over dagen: middag fra ukesmenyen, oppgaver som forfaller i dag eller er forfalt, og hvor mye som står på handlelisten.",
+    inputSchema: { type: "object", properties: {} },
+    run: async (ctx) => {
+      const today = todayInOslo();
+      const tasks = (await TOOLS.find((t) => t.name === "hent_oppgaver")!.run(ctx, {})) as { forfaller_dato: string | null; forfalt: boolean }[];
+      const { data: dinner } = await ctx.admin
+        .from("meal_plan_entries")
+        .select("title, note, recipe:recipes(title, total_minutes, active_minutes)")
+        .eq("household_id", ctx.householdId)
+        .eq("date", today)
+        .maybeSingle();
+      const listId = await mainListId(ctx.admin, ctx.householdId);
+      const { count } = await ctx.admin
+        .from("shopping_items")
+        .select("id", { count: "exact", head: true })
+        .eq("list_id", listId ?? "")
+        .eq("checked", false)
+        .eq("optional", false);
+      const now = osloParts(new Date());
+      return {
+        dato: today,
+        klokka: `${String(now.hour).padStart(2, "0")}:${String(now.minute).padStart(2, "0")}`,
+        middag: dinner ?? null,
+        oppgaver_i_dag: tasks.filter((t) => t.forfaller_dato === today),
+        forfalte_oppgaver: tasks.filter((t) => t.forfalt),
+        varer_paa_handlelisten: count ?? 0,
+      };
+    },
+  },
+];
+
+export async function callTool(ctx: McpContext, name: string, args: Json) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) return { content: [{ type: "text", text: `Ukjent verktøy: ${name}` }], isError: true };
+  try {
+    const result = await tool.run(ctx, args ?? {});
+    return { content: [{ type: "text", text: JSON.stringify(result, null, 1) }] };
+  } catch (err) {
+    const message = err instanceof ToolError ? err.message : "Noe gikk galt i 3. skift. Prøv igjen.";
+    if (!(err instanceof ToolError)) console.error("MCP tool failed", name, err);
+    return { content: [{ type: "text", text: message }], isError: true };
+  }
+}
