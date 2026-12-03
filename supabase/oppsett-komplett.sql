@@ -120,6 +120,12 @@ create policy "members write activity" on public.activity_log
 
 revoke all on public.households, public.profiles, public.activity_log from anon;
 
+-- Explicit grants, so the app works whether or not the project grants API access to new tables
+-- automatically. RLS above still decides which rows are visible.
+grant select on public.households to authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert on public.activity_log to authenticated;
+
 
 -- ===== 20261203000001_recipes.sql =====
 -- Recipes, cooking history (ratings) and weekly menus.
@@ -273,6 +279,12 @@ create policy "household" on public.meal_plan_entries for all to authenticated
 
 revoke all on public.recipes, public.recipe_ingredients, public.meals, public.meal_plans,
   public.meal_plan_entries, public.categories from anon;
+
+-- Explicit grants (see core migration). RLS policies above limit rows to the household.
+grant select on public.categories to authenticated;
+grant select, insert, update, delete on public.recipes, public.recipe_ingredients, public.meals,
+  public.meal_plans, public.meal_plan_entries to authenticated;
+grant select on public.recipe_stats to authenticated;
 
 
 -- ===== HUSSTANDEN =====

@@ -149,3 +149,9 @@ create policy "household" on public.meal_plan_entries for all to authenticated
 
 revoke all on public.recipes, public.recipe_ingredients, public.meals, public.meal_plans,
   public.meal_plan_entries, public.categories from anon;
+
+-- Explicit grants (see core migration). RLS policies above limit rows to the household.
+grant select on public.categories to authenticated;
+grant select, insert, update, delete on public.recipes, public.recipe_ingredients, public.meals,
+  public.meal_plans, public.meal_plan_entries to authenticated;
+grant select on public.recipe_stats to authenticated;

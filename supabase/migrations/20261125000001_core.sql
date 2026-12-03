@@ -113,3 +113,9 @@ create policy "members write activity" on public.activity_log
   with check (household_id = public.my_household_id() and user_id = auth.uid());
 
 revoke all on public.households, public.profiles, public.activity_log from anon;
+
+-- Explicit grants, so the app works whether or not the project grants API access to new tables
+-- automatically. RLS above still decides which rows are visible.
+grant select on public.households to authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert on public.activity_log to authenticated;
