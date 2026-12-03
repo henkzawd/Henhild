@@ -3,18 +3,94 @@
     "title": "Mild kyllinggryte med kokosmelk",
     "description": "Rask og mild gryte som barn også liker. Mye grønnsaker.",
     "total_minutes": 30,
-    "tags": ["kylling", "gryte", "hverdag"],
+    "active_minutes": 20,
+    "difficulty": "enkel",
+    "tags": [
+      "kylling",
+      "gryte",
+      "hverdag"
+    ],
     "ingredients": [
-      { "name": "Kyllingfilet", "quantity": 500, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllinglårfilet", "quantity": 500, "unit": "g" }, { "name": "Kalkunfilet", "quantity": 500, "unit": "g" }, { "name": "Svinefilet", "quantity": 500, "unit": "g" }] },
-      { "name": "Kokosmelk", "quantity": 1, "unit": "boks", "category": "torrvarer" },
-      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
-      { "name": "Paprika", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Brokkoli", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Mild karri", "quantity": 2, "unit": "ts", "category": "torrvarer" },
-      { "name": "Ris", "quantity": 3, "unit": "dl", "category": "torrvarer" },
-      { "name": "Fersk koriander", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
-      { "name": "Cashewnøtter", "quantity": 50, "unit": "g", "category": "torrvarer", "optional": true, "note": "Ikke til de minste" }
+      {
+        "name": "Kyllingfilet",
+        "quantity": 500,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Kyllinglårfilet",
+            "quantity": 500,
+            "unit": "g"
+          },
+          {
+            "name": "Kalkunfilet",
+            "quantity": 500,
+            "unit": "g"
+          },
+          {
+            "name": "Svinefilet",
+            "quantity": 500,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Kokosmelk",
+        "quantity": 1,
+        "unit": "boks",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Løk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Hvitløk",
+        "quantity": 2,
+        "unit": "fedd",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Paprika",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Brokkoli",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Mild karri",
+        "quantity": 2,
+        "unit": "ts",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Ris",
+        "quantity": 3,
+        "unit": "dl",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Fersk koriander",
+        "quantity": 1,
+        "unit": "potte",
+        "category": "frukt-gront",
+        "optional": true
+      },
+      {
+        "name": "Cashewnøtter",
+        "quantity": 50,
+        "unit": "g",
+        "category": "torrvarer",
+        "optional": true,
+        "note": "Ikke til de minste"
+      }
     ],
     "steps": [
       "Sett på risen etter anvisningen på pakken.",
@@ -29,15 +105,71 @@
     "title": "Laks i ovn med poteter og brokkoli",
     "description": "Enkel ovnsrett med lite oppvask. God kilde til omega-3.",
     "total_minutes": 35,
-    "tags": ["fisk", "ovn", "hverdag"],
+    "active_minutes": 10,
+    "difficulty": "enkel",
+    "tags": [
+      "fisk",
+      "ovn",
+      "hverdag"
+    ],
     "ingredients": [
-      { "name": "Laksefilet", "quantity": 450, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Ørretfilet", "quantity": 450, "unit": "g" }, { "name": "Torskefilet", "quantity": 450, "unit": "g" }] },
-      { "name": "Småpoteter", "quantity": 700, "unit": "g", "category": "frukt-gront" },
-      { "name": "Brokkoli", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Olivenolje", "quantity": 2, "unit": "ss", "category": "torrvarer" },
-      { "name": "Sitron", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true },
-      { "name": "Fersk dill", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
-      { "name": "Rømme", "quantity": 1, "unit": "beger", "category": "meieri", "optional": true }
+      {
+        "name": "Laksefilet",
+        "quantity": 450,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Ørretfilet",
+            "quantity": 450,
+            "unit": "g"
+          },
+          {
+            "name": "Torskefilet",
+            "quantity": 450,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Småpoteter",
+        "quantity": 700,
+        "unit": "g",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Brokkoli",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Olivenolje",
+        "quantity": 2,
+        "unit": "ss",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Sitron",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront",
+        "optional": true
+      },
+      {
+        "name": "Fersk dill",
+        "quantity": 1,
+        "unit": "potte",
+        "category": "frukt-gront",
+        "optional": true
+      },
+      {
+        "name": "Rømme",
+        "quantity": 1,
+        "unit": "beger",
+        "category": "meieri",
+        "optional": true
+      }
     ],
     "steps": [
       "Sett ovnen på 200 °C.",
@@ -51,16 +183,88 @@
     "title": "Spaghetti bolognese med ekstra grønnsaker",
     "description": "Klassiker med gulrot og squash gjemt i sausen.",
     "total_minutes": 40,
-    "tags": ["kjøttdeig", "pasta", "barnevennlig"],
+    "active_minutes": 20,
+    "difficulty": "enkel",
+    "tags": [
+      "kjøttdeig",
+      "pasta",
+      "barnevennlig"
+    ],
     "ingredients": [
-      { "name": "Kjøttdeig", "quantity": 400, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllingkjøttdeig", "quantity": 400, "unit": "g" }, { "name": "Kalkunkjøttdeig", "quantity": 400, "unit": "g" }, { "name": "Røde linser", "quantity": 2, "unit": "dl", "note": "Vegetar" }] },
-      { "name": "Hakkede tomater", "quantity": 2, "unit": "boks", "category": "torrvarer" },
-      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
-      { "name": "Gulrot", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Squash", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Spaghetti", "quantity": 350, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Fullkornsspaghetti", "quantity": 350, "unit": "g" }] },
-      { "name": "Parmesan", "quantity": 50, "unit": "g", "category": "meieri", "optional": true }
+      {
+        "name": "Kjøttdeig",
+        "quantity": 400,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Kyllingkjøttdeig",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Kalkunkjøttdeig",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Røde linser",
+            "quantity": 2,
+            "unit": "dl",
+            "note": "Vegetar"
+          }
+        ]
+      },
+      {
+        "name": "Hakkede tomater",
+        "quantity": 2,
+        "unit": "boks",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Løk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Hvitløk",
+        "quantity": 2,
+        "unit": "fedd",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Gulrot",
+        "quantity": 2,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Squash",
+        "quantity": 0.5,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Spaghetti",
+        "quantity": 350,
+        "unit": "g",
+        "category": "torrvarer",
+        "alternatives": [
+          {
+            "name": "Fullkornsspaghetti",
+            "quantity": 350,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Parmesan",
+        "quantity": 50,
+        "unit": "g",
+        "category": "meieri",
+        "optional": true
+      }
     ],
     "steps": [
       "Hakk løk og hvitløk. Riv gulrot og squash grovt.",
@@ -74,18 +278,102 @@
     "title": "Taco-fredag",
     "description": "Fredagstaco med mye grønt på bordet.",
     "total_minutes": 30,
-    "tags": ["kjøttdeig", "fredag", "barnevennlig"],
+    "active_minutes": 20,
+    "difficulty": "enkel",
+    "tags": [
+      "kjøttdeig",
+      "fredag",
+      "barnevennlig"
+    ],
     "ingredients": [
-      { "name": "Kjøttdeig", "quantity": 400, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllingkjøttdeig", "quantity": 400, "unit": "g" }, { "name": "Kyllingstrimler", "quantity": 400, "unit": "g" }, { "name": "Svarte bønner", "quantity": 2, "unit": "boks", "note": "Vegetar" }] },
-      { "name": "Tacokrydder", "quantity": 1, "unit": "pose", "category": "torrvarer" },
-      { "name": "Tortillalefser", "quantity": 8, "unit": "stk", "category": "brod", "alternatives": [{ "name": "Tacoskjell", "quantity": 1, "unit": "pk" }] },
-      { "name": "Isbergsalat", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Tomat", "quantity": 3, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Agurk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Revet ost", "quantity": 150, "unit": "g", "category": "meieri" },
-      { "name": "Rømme", "quantity": 1, "unit": "beger", "category": "meieri", "optional": true },
-      { "name": "Avokado", "quantity": 2, "unit": "stk", "category": "frukt-gront", "optional": true },
-      { "name": "Mais", "quantity": 1, "unit": "boks", "category": "torrvarer", "optional": true }
+      {
+        "name": "Kjøttdeig",
+        "quantity": 400,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Kyllingkjøttdeig",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Kyllingstrimler",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Svarte bønner",
+            "quantity": 2,
+            "unit": "boks",
+            "note": "Vegetar"
+          }
+        ]
+      },
+      {
+        "name": "Tacokrydder",
+        "quantity": 1,
+        "unit": "pose",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Tortillalefser",
+        "quantity": 8,
+        "unit": "stk",
+        "category": "brod",
+        "alternatives": [
+          {
+            "name": "Tacoskjell",
+            "quantity": 1,
+            "unit": "pk"
+          }
+        ]
+      },
+      {
+        "name": "Isbergsalat",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Tomat",
+        "quantity": 3,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Agurk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Revet ost",
+        "quantity": 150,
+        "unit": "g",
+        "category": "meieri"
+      },
+      {
+        "name": "Rømme",
+        "quantity": 1,
+        "unit": "beger",
+        "category": "meieri",
+        "optional": true
+      },
+      {
+        "name": "Avokado",
+        "quantity": 2,
+        "unit": "stk",
+        "category": "frukt-gront",
+        "optional": true
+      },
+      {
+        "name": "Mais",
+        "quantity": 1,
+        "unit": "boks",
+        "category": "torrvarer",
+        "optional": true
+      }
     ],
     "steps": [
       "Brun kjøttdeigen og rør inn tacokrydder og vann etter anvisningen på posen.",
@@ -97,14 +385,51 @@
     "title": "Fiskekaker med råkost og poteter",
     "description": "Rask hverdagsfisk. Råkosten gir farge og knas.",
     "total_minutes": 25,
-    "tags": ["fisk", "rask", "barnevennlig"],
+    "active_minutes": 20,
+    "difficulty": "enkel",
+    "tags": [
+      "fisk",
+      "rask",
+      "barnevennlig"
+    ],
     "ingredients": [
-      { "name": "Fiskekaker", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
-      { "name": "Poteter", "quantity": 700, "unit": "g", "category": "frukt-gront" },
-      { "name": "Gulrot", "quantity": 3, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Eple", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Sitron", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Remulade", "quantity": 1, "unit": "tube", "category": "meieri", "optional": true }
+      {
+        "name": "Fiskekaker",
+        "quantity": 600,
+        "unit": "g",
+        "category": "kjott-fisk"
+      },
+      {
+        "name": "Poteter",
+        "quantity": 700,
+        "unit": "g",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Gulrot",
+        "quantity": 3,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Eple",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Sitron",
+        "quantity": 0.5,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Remulade",
+        "quantity": 1,
+        "unit": "tube",
+        "category": "meieri",
+        "optional": true
+      }
     ],
     "steps": [
       "Kok potetene møre i lettsaltet vann, ca. 20 minutter.",
@@ -117,16 +442,75 @@
     "title": "Ovnsbakte kyllinglår med rotgrønnsaker",
     "description": "Ett brett i ovnen. Rester blir god lunsj.",
     "total_minutes": 50,
-    "tags": ["kylling", "ovn"],
+    "active_minutes": 10,
+    "difficulty": "enkel",
+    "tags": [
+      "kylling",
+      "ovn"
+    ],
     "ingredients": [
-      { "name": "Kyllinglår med skinn", "quantity": 6, "unit": "stk", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllingfilet", "quantity": 500, "unit": "g", "note": "Kortere steketid" }, { "name": "Svinekoteletter", "quantity": 4, "unit": "stk" }] },
-      { "name": "Poteter", "quantity": 600, "unit": "g", "category": "frukt-gront" },
-      { "name": "Gulrot", "quantity": 3, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Søtpotet", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Rødløk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Olivenolje", "quantity": 2, "unit": "ss", "category": "torrvarer" },
-      { "name": "Paprikapulver", "quantity": 1, "unit": "ts", "category": "torrvarer" },
-      { "name": "Fersk rosmarin", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+      {
+        "name": "Kyllinglår med skinn",
+        "quantity": 6,
+        "unit": "stk",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Kyllingfilet",
+            "quantity": 500,
+            "unit": "g",
+            "note": "Kortere steketid"
+          },
+          {
+            "name": "Svinekoteletter",
+            "quantity": 4,
+            "unit": "stk"
+          }
+        ]
+      },
+      {
+        "name": "Poteter",
+        "quantity": 600,
+        "unit": "g",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Gulrot",
+        "quantity": 3,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Søtpotet",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Rødløk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Olivenolje",
+        "quantity": 2,
+        "unit": "ss",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Paprikapulver",
+        "quantity": 1,
+        "unit": "ts",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Fersk rosmarin",
+        "quantity": 1,
+        "unit": "potte",
+        "category": "frukt-gront",
+        "optional": true
+      }
     ],
     "steps": [
       "Sett ovnen på 220 °C.",
@@ -139,16 +523,63 @@
     "title": "Tomatsuppe med røde linser",
     "description": "Billig, mettende og vegetarisk. Kan fryses.",
     "total_minutes": 30,
-    "tags": ["vegetar", "suppe", "billig"],
+    "active_minutes": 10,
+    "difficulty": "enkel",
+    "tags": [
+      "vegetar",
+      "suppe",
+      "billig"
+    ],
     "ingredients": [
-      { "name": "Røde linser", "quantity": 2, "unit": "dl", "category": "torrvarer" },
-      { "name": "Hakkede tomater", "quantity": 2, "unit": "boks", "category": "torrvarer" },
-      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
-      { "name": "Gulrot", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Grønnsaksbuljong", "quantity": 1, "unit": "terning", "category": "torrvarer" },
-      { "name": "Grovbrød", "quantity": 1, "unit": "stk", "category": "brod" },
-      { "name": "Crème fraîche", "quantity": 1, "unit": "beger", "category": "meieri", "optional": true }
+      {
+        "name": "Røde linser",
+        "quantity": 2,
+        "unit": "dl",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Hakkede tomater",
+        "quantity": 2,
+        "unit": "boks",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Løk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Hvitløk",
+        "quantity": 2,
+        "unit": "fedd",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Gulrot",
+        "quantity": 2,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Grønnsaksbuljong",
+        "quantity": 1,
+        "unit": "terning",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Grovbrød",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "brod"
+      },
+      {
+        "name": "Crème fraîche",
+        "quantity": 1,
+        "unit": "beger",
+        "category": "meieri",
+        "optional": true
+      }
     ],
     "steps": [
       "Hakk løk, hvitløk og gulrot, og fres det mykt i litt olje.",
@@ -161,15 +592,69 @@
     "title": "Pasta med laks og spinat",
     "description": "Kremet pasta som er klar på et kvarter.",
     "total_minutes": 20,
-    "tags": ["fisk", "pasta", "rask"],
+    "active_minutes": 20,
+    "difficulty": "enkel",
+    "tags": [
+      "fisk",
+      "pasta",
+      "rask"
+    ],
     "ingredients": [
-      { "name": "Laksefilet", "quantity": 350, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllingfilet", "quantity": 350, "unit": "g" }, { "name": "Røkt laks", "quantity": 200, "unit": "g" }] },
-      { "name": "Pasta", "quantity": 350, "unit": "g", "category": "torrvarer" },
-      { "name": "Babyspinat", "quantity": 1, "unit": "pose", "category": "frukt-gront" },
-      { "name": "Matfløte", "quantity": 3, "unit": "dl", "category": "meieri" },
-      { "name": "Hvitløk", "quantity": 1, "unit": "fedd", "category": "frukt-gront" },
-      { "name": "Sitron", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Parmesan", "quantity": 40, "unit": "g", "category": "meieri", "optional": true }
+      {
+        "name": "Laksefilet",
+        "quantity": 350,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Kyllingfilet",
+            "quantity": 350,
+            "unit": "g"
+          },
+          {
+            "name": "Røkt laks",
+            "quantity": 200,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Pasta",
+        "quantity": 350,
+        "unit": "g",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Babyspinat",
+        "quantity": 1,
+        "unit": "pose",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Matfløte",
+        "quantity": 3,
+        "unit": "dl",
+        "category": "meieri"
+      },
+      {
+        "name": "Hvitløk",
+        "quantity": 1,
+        "unit": "fedd",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Sitron",
+        "quantity": 0.5,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Parmesan",
+        "quantity": 40,
+        "unit": "g",
+        "category": "meieri",
+        "optional": true
+      }
     ],
     "steps": [
       "Kok pastaen etter anvisningen på pakken.",
@@ -183,14 +668,70 @@
     "title": "Torsk i form med tomat og squash",
     "description": "Mild hvit fisk i saftig tomatsaus.",
     "total_minutes": 35,
-    "tags": ["fisk", "ovn", "sunn"],
+    "active_minutes": 10,
+    "difficulty": "enkel",
+    "tags": [
+      "fisk",
+      "ovn",
+      "sunn"
+    ],
     "ingredients": [
-      { "name": "Torskefilet", "quantity": 500, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Seifilet", "quantity": 500, "unit": "g" }, { "name": "Hysefilet", "quantity": 500, "unit": "g" }] },
-      { "name": "Hakkede tomater", "quantity": 1, "unit": "boks", "category": "torrvarer" },
-      { "name": "Squash", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Ris", "quantity": 3, "unit": "dl", "category": "torrvarer", "alternatives": [{ "name": "Poteter", "quantity": 700, "unit": "g" }] },
-      { "name": "Oliven", "quantity": 1, "unit": "glass", "category": "torrvarer", "optional": true }
+      {
+        "name": "Torskefilet",
+        "quantity": 500,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Seifilet",
+            "quantity": 500,
+            "unit": "g"
+          },
+          {
+            "name": "Hysefilet",
+            "quantity": 500,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Hakkede tomater",
+        "quantity": 1,
+        "unit": "boks",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Squash",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Løk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Ris",
+        "quantity": 3,
+        "unit": "dl",
+        "category": "torrvarer",
+        "alternatives": [
+          {
+            "name": "Poteter",
+            "quantity": 700,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Oliven",
+        "quantity": 1,
+        "unit": "glass",
+        "category": "torrvarer",
+        "optional": true
+      }
     ],
     "steps": [
       "Sett ovnen på 200 °C og sett på risen.",
@@ -203,17 +744,88 @@
     "title": "Kyllingwok med nudler",
     "description": "Rask wok som bruker opp grønnsaker.",
     "total_minutes": 20,
-    "tags": ["kylling", "wok", "rask"],
+    "active_minutes": 20,
+    "difficulty": "enkel",
+    "tags": [
+      "kylling",
+      "wok",
+      "rask"
+    ],
     "ingredients": [
-      { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Svinestrimler", "quantity": 400, "unit": "g" }, { "name": "Biffstrimler", "quantity": 400, "unit": "g" }, { "name": "Tofu", "quantity": 400, "unit": "g" }] },
-      { "name": "Eggnudler", "quantity": 250, "unit": "g", "category": "torrvarer" },
-      { "name": "Brokkoli", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Paprika", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Gulrot", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Soyasaus", "quantity": 3, "unit": "ss", "category": "torrvarer" },
-      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
-      { "name": "Cashewnøtter", "quantity": 50, "unit": "g", "category": "torrvarer", "optional": true },
-      { "name": "Fersk chili", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true, "note": "Til de voksne" }
+      {
+        "name": "Kyllingfilet",
+        "quantity": 400,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Svinestrimler",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Biffstrimler",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Tofu",
+            "quantity": 400,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Eggnudler",
+        "quantity": 250,
+        "unit": "g",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Brokkoli",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Paprika",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Gulrot",
+        "quantity": 2,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Soyasaus",
+        "quantity": 3,
+        "unit": "ss",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Hvitløk",
+        "quantity": 2,
+        "unit": "fedd",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Cashewnøtter",
+        "quantity": 50,
+        "unit": "g",
+        "category": "torrvarer",
+        "optional": true
+      },
+      {
+        "name": "Fersk chili",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront",
+        "optional": true,
+        "note": "Til de voksne"
+      }
     ],
     "steps": [
       "Kok nudlene og skyll dem i kaldt vann.",
@@ -226,15 +838,57 @@
     "title": "Grønnsaksomelett i ovn",
     "description": "Bruk det som er igjen i kjøleskapet. Fin kveldsmat også.",
     "total_minutes": 30,
-    "tags": ["vegetar", "egg", "restemat"],
+    "active_minutes": 10,
+    "difficulty": "enkel",
+    "tags": [
+      "vegetar",
+      "egg",
+      "restemat"
+    ],
     "ingredients": [
-      { "name": "Egg", "quantity": 8, "unit": "stk", "category": "meieri" },
-      { "name": "Melk", "quantity": 1, "unit": "dl", "category": "meieri" },
-      { "name": "Babyspinat", "quantity": 0.5, "unit": "pose", "category": "frukt-gront" },
-      { "name": "Paprika", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Revet ost", "quantity": 100, "unit": "g", "category": "meieri" },
-      { "name": "Grovbrød", "quantity": 1, "unit": "stk", "category": "brod" },
-      { "name": "Skinkestrimler", "quantity": 100, "unit": "g", "category": "kjott-fisk", "optional": true }
+      {
+        "name": "Egg",
+        "quantity": 8,
+        "unit": "stk",
+        "category": "meieri"
+      },
+      {
+        "name": "Melk",
+        "quantity": 1,
+        "unit": "dl",
+        "category": "meieri"
+      },
+      {
+        "name": "Babyspinat",
+        "quantity": 0.5,
+        "unit": "pose",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Paprika",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Revet ost",
+        "quantity": 100,
+        "unit": "g",
+        "category": "meieri"
+      },
+      {
+        "name": "Grovbrød",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "brod"
+      },
+      {
+        "name": "Skinkestrimler",
+        "quantity": 100,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "optional": true
+      }
     ],
     "steps": [
       "Sett ovnen på 200 °C.",
@@ -247,16 +901,81 @@
     "title": "Kjøttboller i tomatsaus",
     "description": "Små kjøttboller som er lette å spise for små hender.",
     "total_minutes": 40,
-    "tags": ["kjøttdeig", "barnevennlig"],
+    "active_minutes": 25,
+    "difficulty": "middels",
+    "tags": [
+      "kjøttdeig",
+      "barnevennlig"
+    ],
     "ingredients": [
-      { "name": "Kjøttdeig", "quantity": 400, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kalkunkjøttdeig", "quantity": 400, "unit": "g" }, { "name": "Kyllingkjøttdeig", "quantity": 400, "unit": "g" }] },
-      { "name": "Egg", "quantity": 1, "unit": "stk", "category": "meieri" },
-      { "name": "Havregryn", "quantity": 0.5, "unit": "dl", "category": "torrvarer" },
-      { "name": "Hakkede tomater", "quantity": 2, "unit": "boks", "category": "torrvarer" },
-      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
-      { "name": "Hvitløk", "quantity": 1, "unit": "fedd", "category": "frukt-gront" },
-      { "name": "Pasta", "quantity": 350, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Ris", "quantity": 3, "unit": "dl" }] },
-      { "name": "Fersk basilikum", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+      {
+        "name": "Kjøttdeig",
+        "quantity": 400,
+        "unit": "g",
+        "category": "kjott-fisk",
+        "alternatives": [
+          {
+            "name": "Kalkunkjøttdeig",
+            "quantity": 400,
+            "unit": "g"
+          },
+          {
+            "name": "Kyllingkjøttdeig",
+            "quantity": 400,
+            "unit": "g"
+          }
+        ]
+      },
+      {
+        "name": "Egg",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "meieri"
+      },
+      {
+        "name": "Havregryn",
+        "quantity": 0.5,
+        "unit": "dl",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Hakkede tomater",
+        "quantity": 2,
+        "unit": "boks",
+        "category": "torrvarer"
+      },
+      {
+        "name": "Løk",
+        "quantity": 1,
+        "unit": "stk",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Hvitløk",
+        "quantity": 1,
+        "unit": "fedd",
+        "category": "frukt-gront"
+      },
+      {
+        "name": "Pasta",
+        "quantity": 350,
+        "unit": "g",
+        "category": "torrvarer",
+        "alternatives": [
+          {
+            "name": "Ris",
+            "quantity": 3,
+            "unit": "dl"
+          }
+        ]
+      },
+      {
+        "name": "Fersk basilikum",
+        "quantity": 1,
+        "unit": "potte",
+        "category": "frukt-gront",
+        "optional": true
+      }
     ],
     "steps": [
       "Bland kjøttdeig, egg, havregryn og litt salt. Form små boller.",

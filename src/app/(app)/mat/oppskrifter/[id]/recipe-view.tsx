@@ -14,6 +14,7 @@ import {
   scaleQuantity,
 } from "@/lib/recipes/servings";
 import { cn } from "@/lib/utils";
+import { describeTime, DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { addToMenu, archiveRecipe, logMeal, setPriority, type ActionResult } from "../../actions";
 import { addRecipeToShoppingList } from "../../../handleliste/actions";
 
@@ -31,6 +32,7 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
   const [panel, setPanel] = useState<null | "rate" | "plan">(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const time = describeTime(recipe.total_minutes, recipe.active_minutes);
   const factor = scaleFactor(Number(recipe.base_servings), adults, children);
 
   const required = ingredients.filter((i) => !i.optional);
@@ -90,6 +92,7 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
             <Clock className="size-4" /> {recipe.total_minutes} min
           </span>
         )}
+        {recipe.difficulty && <span>{DIFFICULTY_LABELS[recipe.difficulty]}</span>}
         <Stars value={stats?.avg_rating ?? null} />
         {(stats?.times_cooked ?? 0) > 0 && <span>Laget {stats!.times_cooked} ganger</span>}
         {recipe.priority === "next_week" && (
@@ -98,6 +101,21 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
           </span>
         )}
       </p>
+
+      {time?.active != null && (
+        <div className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
+          <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div className="bg-primary" style={{ width: `${(time.active / time.total) * 100}%` }} />
+          </div>
+          <p className="mt-2 flex flex-wrap justify-between gap-x-3">
+            <span>
+              <span className="font-medium">{time.active} min aktiv</span>
+              {time.waiting ? <span className="text-muted-foreground"> · {time.waiting} min venting</span> : null}
+            </span>
+            <span className="text-muted-foreground">{time.label}</span>
+          </p>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="mt-5 grid grid-cols-3 gap-2">

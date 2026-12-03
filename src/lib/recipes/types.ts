@@ -21,6 +21,8 @@ export type Recipe = {
   image_url: string | null;
   base_servings: number;
   total_minutes: number | null;
+  active_minutes: number | null;
+  difficulty: "enkel" | "middels" | "krevende" | null;
   tags: string[];
   steps: string[];
   priority: "none" | "next_week";

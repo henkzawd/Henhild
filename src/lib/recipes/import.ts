@@ -9,6 +9,7 @@ export type ImportedRecipe = {
   source_name: string | null;
   base_servings: number;
   total_minutes: number | null;
+  active_minutes: number | null;
   steps: string[];
   ingredients: { name: string; quantity: number | null; unit: string | null; category: string }[];
 };
@@ -107,7 +108,11 @@ export function extractRecipeFromHtml(html: string, url: string): ImportedRecipe
       source_url: url,
       source_name: typeof publisher === "string" ? publisher : new URL(url).hostname.replace(/^www\./, ""),
       base_servings: yieldToServings(r.recipeYield),
-      total_minutes: durationToMinutes(r.totalTime) ?? durationToMinutes(r.cookTime),
+      total_minutes:
+        durationToMinutes(r.totalTime) ??
+        ((durationToMinutes(r.prepTime) ?? 0) + (durationToMinutes(r.cookTime) ?? 0) || null),
+      // Preparation time is the closest thing recipe sites publish to hands-on time.
+      active_minutes: durationToMinutes(r.prepTime),
       steps: toSteps(r.recipeInstructions),
       ingredients,
     };

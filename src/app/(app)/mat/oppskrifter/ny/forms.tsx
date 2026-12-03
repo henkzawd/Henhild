@@ -36,7 +36,16 @@ export function NewRecipeForms() {
         <form action={manualAction} className="space-y-3">
           <Input name="title" placeholder="Navn, f.eks. «Mormors fiskegrateng»" required />
           <Input name="description" placeholder="Kort beskrivelse (valgfritt)" />
-          <Input name="total_minutes" type="number" inputMode="numeric" placeholder="Tid i minutter (valgfritt)" />
+          <div className="grid grid-cols-2 gap-2">
+            <Input name="total_minutes" type="number" inputMode="numeric" placeholder="Total tid (min)" />
+            <Input name="active_minutes" type="number" inputMode="numeric" placeholder="Aktiv tid (min)" />
+          </div>
+          <select name="difficulty" defaultValue="" className={field + " h-12"}>
+            <option value="">Vanskelighetsgrad (valgfritt)</option>
+            <option value="enkel">Enkel</option>
+            <option value="middels">Middels</option>
+            <option value="krevende">Krevende</option>
+          </select>
           <textarea name="ingredients" rows={6} className={field} placeholder={"400 g kjøttdeig\n1 boks hakkede tomater\n2 fedd hvitløk"} />
           <textarea name="steps" rows={5} className={field} placeholder={"Brun kjøttdeigen.\nTilsett tomatene og la det koke i 20 minutter."} />
           <Button type="submit" variant="outline" className="w-full" disabled={saving}>

@@ -117,6 +117,8 @@ async function insertRecipe(data: {
   image_url?: string | null;
   base_servings?: number;
   total_minutes?: number | null;
+  active_minutes?: number | null;
+  difficulty?: string | null;
   steps: string[];
   ingredients: { name: string; quantity: number | null; unit: string | null; category: string }[];
 }) {
@@ -177,10 +179,14 @@ export async function createRecipeManually(_prev: ActionResult | null, form: For
     .map((l) => l.trim())
     .filter(Boolean);
   const minutes = Number(form.get("total_minutes"));
+  const active = Number(form.get("active_minutes"));
+  const difficulty = String(form.get("difficulty") ?? "");
   const id = await insertRecipe({
     title,
     description: String(form.get("description") ?? "").trim() || null,
     total_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+    active_minutes: Number.isFinite(active) && active > 0 ? active : null,
+    difficulty: ["enkel", "middels", "krevende"].includes(difficulty) ? difficulty : null,
     steps,
     ingredients,
   });

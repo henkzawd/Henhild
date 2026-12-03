@@ -6,11 +6,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import { listRecipes, type RecipeListItem } from "@/lib/recipes/queries";
 import { cn } from "@/lib/utils";
+import { DIFFICULTY_LABELS } from "@/lib/recipes/time";
 
 export const metadata: Metadata = { title: "Oppskrifter" };
 
 const SORTS = {
   navn: { label: "A–Å" },
+  raskest: { label: "Raskest" },
+  aktiv: { label: "Minst kjøkkentid" },
   rating: { label: "Best likt" },
   oftest: { label: "Oftest" },
   lenge: { label: "Lenge siden" },
@@ -19,6 +22,9 @@ type SortKey = keyof typeof SORTS;
 
 function sortRecipes(list: RecipeListItem[], sort: SortKey) {
   const copy = [...list];
+  const minutes = (n: number | null) => n ?? 9999;
+  if (sort === "raskest") copy.sort((a, b) => minutes(a.total_minutes) - minutes(b.total_minutes));
+  if (sort === "aktiv") copy.sort((a, b) => minutes(a.active_minutes) - minutes(b.active_minutes));
   if (sort === "rating") copy.sort((a, b) => (b.stats?.avg_rating ?? 0) - (a.stats?.avg_rating ?? 0));
   if (sort === "oftest") copy.sort((a, b) => (b.stats?.times_cooked ?? 0) - (a.stats?.times_cooked ?? 0));
   if (sort === "lenge")
@@ -27,9 +33,18 @@ function sortRecipes(list: RecipeListItem[], sort: SortKey) {
 }
 
 export default async function RecipesPage({ searchParams }: PageProps<"/mat/oppskrifter">) {
-  const { sort: rawSort } = await searchParams;
+  const { sort: rawSort, enkel } = await searchParams;
   const sort: SortKey = typeof rawSort === "string" && rawSort in SORTS ? (rawSort as SortKey) : "navn";
-  const recipes = sortRecipes(await listRecipes(), sort);
+  const onlyEasy = enkel === "1";
+  const all = await listRecipes();
+  const recipes = sortRecipes(onlyEasy ? all.filter((r) => r.difficulty === "enkel") : all, sort);
+  const href = (s: SortKey, easy: boolean) => {
+    const params = new URLSearchParams();
+    if (s !== "navn") params.set("sort", s);
+    if (easy) params.set("enkel", "1");
+    const q = params.toString();
+    return q ? `/mat/oppskrifter?${q}` : "/mat/oppskrifter";
+  };
 
   return (
     <div className="px-5">
@@ -37,7 +52,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
         {(Object.keys(SORTS) as SortKey[]).map((key) => (
           <Link
             key={key}
-            href={key === "navn" ? "/mat/oppskrifter" : `/mat/oppskrifter?sort=${key}`}
+            href={href(key, onlyEasy)}
             className={cn(
               "shrink-0 rounded-full border px-4 py-2 text-sm",
               sort === key ? "border-foreground bg-surface font-medium" : "border-border text-muted-foreground",
@@ -46,6 +61,12 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
             {SORTS[key].label}
           </Link>
         ))}
+      </div>
+      <div className="-mt-2 mb-4 flex items-center justify-between text-sm text-muted-foreground">
+        <span>{recipes.length} oppskrifter</span>
+        <Link href={href(sort, !onlyEasy)} className={cn("rounded-full px-3 py-1", onlyEasy ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
+          Bare enkle
+        </Link>
       </div>
 
       {recipes.length === 0 ? (
@@ -64,8 +85,12 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3.5" />
                         {r.total_minutes} min
+                        {r.active_minutes != null && r.active_minutes < r.total_minutes && (
+                          <span className="text-muted-foreground/80">({r.active_minutes} aktiv)</span>
+                        )}
                       </span>
                     )}
+                    {r.difficulty && r.difficulty !== "enkel" && <span>{DIFFICULTY_LABELS[r.difficulty]}</span>}
                     <Stars value={r.stats?.avg_rating ?? null} />
                     {(r.stats?.times_cooked ?? 0) > 0 && <span>Laget {r.stats!.times_cooked}×</span>}
                   </p>

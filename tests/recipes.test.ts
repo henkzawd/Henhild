@@ -82,3 +82,14 @@ describe("supabaseOrigin", () => {
     expect(supabaseOrigin(undefined)).toBeUndefined();
   });
 });
+
+import { describeTime } from "@/lib/recipes/time";
+
+describe("describeTime", () => {
+  it("classifies hands-on vs waiting", () => {
+    expect(describeTime(20, 20)?.kind).toBe("aktiv");
+    expect(describeTime(150, 20)).toMatchObject({ kind: "passiv", waiting: 130 });
+    expect(describeTime(40, 20)?.kind).toBe("blandet");
+    expect(describeTime(null, 10)).toBeNull();
+  });
+});

@@ -11,6 +11,10 @@ const parts = [
   ...migrations.map((f) => `\n-- ===== ${f} =====\n${readFileSync(`supabase/migrations/${f}`, "utf8")}`),
   `\n-- ===== HUSSTANDEN =====\n${readFileSync("supabase/setup-household.sql", "utf8")}`,
   `\n-- ===== BASISOPPSKRIFTER =====\n${readFileSync("supabase/seed/base-recipes.sql", "utf8")}`,
+  // Recipe migrations ran before the household existed; run them again now (they skip duplicates).
+  ...migrations
+    .filter((f) => f.endsWith("_more_recipes.sql"))
+    .map((f) => `\n-- ===== FLERE OPPSKRIFTER (${f}) =====\n${readFileSync(`supabase/migrations/${f}`, "utf8")}`),
 ];
 writeFileSync("supabase/oppsett-komplett.sql", parts.join("\n"));
 console.log(`Wrote supabase/oppsett-komplett.sql (${migrations.length} migrations + household + recipes)`);

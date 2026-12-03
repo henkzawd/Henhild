@@ -1,0 +1,608 @@
+[
+  {
+    "title": "Marcella Hazans tomatsaus med smør og løk",
+    "description": "Kjent fra NYT Cooking: bare tre ingredienser som småkoker seg selv. Mild og rund, barn elsker den.",
+    "source_name": "Inspirert av Marcella Hazan (NYT Cooking)",
+    "total_minutes": 50, "active_minutes": 10, "difficulty": "enkel",
+    "tags": ["pasta", "vegetar", "klassiker", "barnevennlig"],
+    "ingredients": [
+      { "name": "Hermetiske hele tomater", "quantity": 2, "unit": "boks", "category": "torrvarer", "alternatives": [{ "name": "Hakkede tomater", "quantity": 2, "unit": "boks" }] },
+      { "name": "Smør", "quantity": 75, "unit": "g", "category": "meieri" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Spaghetti", "quantity": 400, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Fullkornspasta", "quantity": 400, "unit": "g" }] },
+      { "name": "Parmesan", "quantity": 50, "unit": "g", "category": "meieri", "optional": true },
+      { "name": "Salt", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Ha tomatene, smøret og løken (skrelt og delt i to) i en kjele.",
+      "Kok opp, skru ned og la det småkoke uten lokk i ca. 45 minutter. Mos tomatene med en sleiv innimellom.",
+      "Kok pastaen mens sausen putrer.",
+      "Ta ut løken (den kan spises ved siden av), smak til med salt og vend inn pastaen.",
+      "Server med revet parmesan."
+    ]
+  },
+  {
+    "title": "Kikertgryte med kokos og gurkemeie",
+    "description": "Den kjente «The Stew» fra NYT Cooking: kremet, krydret og vegetar. Godt med brød til.",
+    "source_name": "Inspirert av Alison Roman (NYT Cooking)",
+    "total_minutes": 50, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["vegetar", "gryte", "klassiker"],
+    "ingredients": [
+      { "name": "Kikerter", "quantity": 2, "unit": "boks", "category": "torrvarer" },
+      { "name": "Kokosmelk", "quantity": 2, "unit": "boks", "category": "torrvarer" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 4, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Ingefær", "quantity": 1, "unit": "stk", "category": "frukt-gront", "note": "En bit på ca. 3 cm" },
+      { "name": "Gurkemeie", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Grønnsaksbuljong", "quantity": 5, "unit": "dl", "category": "torrvarer" },
+      { "name": "Spinat", "quantity": 150, "unit": "g", "category": "frukt-gront", "alternatives": [{ "name": "Grønnkål", "quantity": 150, "unit": "g" }] },
+      { "name": "Chiliflak", "quantity": 0.5, "unit": "ts", "category": "torrvarer", "optional": true, "note": "Ikke til de minste" },
+      { "name": "Gresk yoghurt", "quantity": 2, "unit": "dl", "category": "meieri", "optional": true },
+      { "name": "Fersk mynte", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Grovt brød", "quantity": 1, "unit": "stk", "category": "brod" },
+      { "name": "Olivenolje", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Hakk løk, hvitløk og ingefær. Stek i rikelig olivenolje til det er mykt.",
+      "Tilsett gurkemeie (og chili) og halvparten av kikertene. Stek til kikertene blir litt sprø, og mos noen av dem med sleiven.",
+      "Hell i kokosmelk, buljong og resten av kikertene. La småkoke i 30 minutter til gryta tykner.",
+      "Rør inn spinaten rett før servering og smak til med salt.",
+      "Server med yoghurt, mynte og godt brød."
+    ]
+  },
+  {
+    "title": "Ovnsbakt gnocchi med pølser og paprika",
+    "description": "Alt på én langpanne. Gnocchien blir sprø uten å kokes først, slik NYT Cooking gjorde populært.",
+    "source_name": "Inspirert av NYT Cooking (langpanne-gnocchi)",
+    "total_minutes": 30, "active_minutes": 10, "difficulty": "enkel",
+    "tags": ["langpanne", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Gnocchi", "quantity": 800, "unit": "g", "category": "torrvarer" },
+      { "name": "Grillpølser", "quantity": 400, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllingpølser", "quantity": 400, "unit": "g" }, { "name": "Vegetarpølser", "quantity": 400, "unit": "g" }] },
+      { "name": "Paprika", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Rødløk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Cherrytomater", "quantity": 250, "unit": "g", "category": "frukt-gront" },
+      { "name": "Olivenolje", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Revet mozzarella", "quantity": 100, "unit": "g", "category": "meieri", "optional": true },
+      { "name": "Fersk basilikum", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Sett ovnen på 225 grader.",
+      "Del pølser, paprika og rødløk i biter. Ha alt på en langpanne med gnocchi og tomater.",
+      "Vend med olivenolje, salt og pepper og spre det godt utover (ikke for tett, da blir det ikke sprøtt).",
+      "Bak i 20–25 minutter. Rør én gang underveis. Strø over mozzarella de siste 5 minuttene om du vil.",
+      "Topp med basilikum."
+    ]
+  },
+  {
+    "title": "Smashburgere",
+    "description": "Tynne, sprø burgere stekt hardt i panne. Raskere og bedre enn de fleste burgere.",
+    "source_name": "3. skift",
+    "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kjøttdeig", "fredag", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kjøttdeig av storfe", "quantity": 500, "unit": "g", "category": "kjott-fisk", "note": "Gjerne 14 % fett" },
+      { "name": "Hamburgerbrød", "quantity": 5, "unit": "stk", "category": "brod" },
+      { "name": "Cheddar i skiver", "quantity": 1, "unit": "pk", "category": "meieri" },
+      { "name": "Isbergsalat", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Tomat", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sylteagurk", "quantity": 1, "unit": "glass", "category": "torrvarer", "optional": true },
+      { "name": "Hamburgerdressing", "quantity": 1, "unit": "stk", "category": "torrvarer" },
+      { "name": "Pommes frites", "quantity": 600, "unit": "g", "category": "frys", "optional": true }
+    ],
+    "steps": [
+      "Del kjøttdeigen i 8–10 kuler. Ikke elt den.",
+      "Varm en stekepanne (støpejern er best) til den ryker lett.",
+      "Legg i noen kuler, press dem helt flate med en stekespade og strø over salt. Stek ca. 2 minutter til kanten er sprø og brun.",
+      "Snu, legg på ost, stek 1 minutt til. Legg to og to oppå hverandre.",
+      "Rist brødet raskt i panna og bygg burgerne med salat, tomat, løk og dressing."
+    ]
+  },
+  {
+    "title": "Kylling i kremet saus med soltørkede tomater",
+    "description": "Den virale «Marry me chicken»: kyllingfilet i en fyldig parmesan- og tomatsaus. Server med pasta eller ris.",
+    "source_name": "Inspirert av «Marry me chicken»",
+    "total_minutes": 30, "active_minutes": 25, "difficulty": "enkel",
+    "tags": ["kylling", "kremet", "hverdag"],
+    "ingredients": [
+      { "name": "Kyllingfilet", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Soltørkede tomater", "quantity": 1, "unit": "glass", "category": "torrvarer" },
+      { "name": "Matfløte", "quantity": 3, "unit": "dl", "category": "meieri", "alternatives": [{ "name": "Kokosmelk", "quantity": 1, "unit": "boks" }] },
+      { "name": "Kyllingbuljong", "quantity": 1, "unit": "dl", "category": "torrvarer" },
+      { "name": "Parmesan", "quantity": 50, "unit": "g", "category": "meieri" },
+      { "name": "Hvitløk", "quantity": 3, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Spinat", "quantity": 100, "unit": "g", "category": "frukt-gront", "optional": true },
+      { "name": "Tagliatelle", "quantity": 400, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Ris", "quantity": 3, "unit": "dl" }] }
+    ],
+    "steps": [
+      "Del kyllingfiletene i to på langs så de blir tynne. Krydre med salt og pepper.",
+      "Stek kyllingen gyllen i litt olje fra tomatglasset, ca. 3 minutter per side. Ta den ut.",
+      "Fres hakket hvitløk og hakkede soltørkede tomater i samme panne. Hell i fløte og buljong og rør inn revet parmesan.",
+      "Legg kyllingen tilbake og la det småkoke i 5–8 minutter til kyllingen er gjennomstekt. Vend inn spinat til slutt.",
+      "Server med pasta eller ris."
+    ]
+  },
+  {
+    "title": "Mild butter chicken",
+    "description": "Indisk kyllinggryte i tomat- og smørsaus. Lag den mild og ha chili ved siden av for de voksne.",
+    "source_name": "3. skift",
+    "total_minutes": 45, "active_minutes": 25, "difficulty": "middels",
+    "tags": ["kylling", "gryte", "indisk"],
+    "ingredients": [
+      { "name": "Kyllinglårfilet", "quantity": 600, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Kyllingfilet", "quantity": 600, "unit": "g" }] },
+      { "name": "Yoghurt naturell", "quantity": 1, "unit": "dl", "category": "meieri" },
+      { "name": "Garam masala", "quantity": 2, "unit": "ts", "category": "torrvarer" },
+      { "name": "Tomatpuré", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Hakkede tomater", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Smør", "quantity": 50, "unit": "g", "category": "meieri" },
+      { "name": "Matfløte", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 3, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Ingefær", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Basmatiris", "quantity": 3, "unit": "dl", "category": "torrvarer" },
+      { "name": "Naanbrød", "quantity": 1, "unit": "pk", "category": "brod", "optional": true },
+      { "name": "Fersk koriander", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Skjær kyllingen i biter og bland med yoghurt, 1 ts garam masala og litt salt. La stå mens du gjør resten (eller i kjøleskapet fra morgenen).",
+      "Sett på risen.",
+      "Smelt smøret og fres hakket løk, hvitløk og ingefær mykt. Tilsett resten av garam masalaen og tomatpuré, og stek ett minutt.",
+      "Ha i hakkede tomater og kyllingen med marinaden. Småkok i 15 minutter.",
+      "Rør inn fløten og smak til med salt. Server med ris, naan og koriander."
+    ]
+  },
+  {
+    "title": "Pad thai med kylling",
+    "description": "Nudler med egg, kylling og peanøtter. Mye kutting, men raskt når alt er klart.",
+    "source_name": "3. skift",
+    "total_minutes": 30, "active_minutes": 30, "difficulty": "middels",
+    "tags": ["kylling", "wok", "nudler"],
+    "ingredients": [
+      { "name": "Risnudler", "quantity": 250, "unit": "g", "category": "torrvarer" },
+      { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Reker", "quantity": 300, "unit": "g" }, { "name": "Tofu", "quantity": 400, "unit": "g" }] },
+      { "name": "Egg", "quantity": 3, "unit": "stk", "category": "meieri" },
+      { "name": "Bønnespirer", "quantity": 200, "unit": "g", "category": "frukt-gront" },
+      { "name": "Vårløk", "quantity": 1, "unit": "bunt", "category": "frukt-gront" },
+      { "name": "Fiskesaus", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Soyasaus", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Brunt sukker", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Lime", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Peanøtter", "quantity": 60, "unit": "g", "category": "torrvarer", "optional": true, "note": "Ikke til de minste" }
+    ],
+    "steps": [
+      "Legg nudlene i varmt vann i 10 minutter, og hell av.",
+      "Rør sammen fiskesaus, soyasaus, sukker og saften av én lime.",
+      "Stek kyllingstrimler i en het wok, og skyv dem til siden. Knekk eggene i woken og rør dem til eggerøre.",
+      "Ha i nudler og saus og vend til nudlene er glansfulle. Ha i bønnespirer og vårløk det siste minuttet.",
+      "Server med hakkede peanøtter og limebåter."
+    ]
+  },
+  {
+    "title": "Fårikål",
+    "description": "Nasjonalretten: få ingredienser, lite arbeid, men lang tid i gryta. Perfekt søndagsmiddag.",
+    "source_name": "3. skift",
+    "total_minutes": 150, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["lam", "tradisjon", "søndag", "gryte"],
+    "ingredients": [
+      { "name": "Fårikålkjøtt", "quantity": 1.5, "unit": "kg", "category": "kjott-fisk" },
+      { "name": "Hodekål", "quantity": 1.5, "unit": "kg", "category": "frukt-gront" },
+      { "name": "Hel sort pepper", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Mandelpoteter", "quantity": 1, "unit": "kg", "category": "frukt-gront", "alternatives": [{ "name": "Poteter", "quantity": 1, "unit": "kg" }] },
+      { "name": "Hvetemel", "quantity": 2, "unit": "ss", "category": "torrvarer", "optional": true, "note": "Til å jevne kraften litt" },
+      { "name": "Tyttebærsyltetøy", "quantity": 1, "unit": "glass", "category": "torrvarer", "optional": true },
+      { "name": "Salt", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Del kålen i store båter.",
+      "Legg kjøtt og kål lagvis i en stor gryte, med kjøttet nederst. Strø salt og pepper mellom lagene.",
+      "Hell på ca. 4 dl vann, kok opp, og la det trekke under lokk på svak varme i 2–2,5 timer til kjøttet slipper beinet.",
+      "Kok potetene den siste halvtimen.",
+      "Server med poteter, og tyttebær om dere liker det."
+    ]
+  },
+  {
+    "title": "Lapskaus",
+    "description": "Tykk og god gryte med kjøtt, poteter og rotgrønnsaker. Enda bedre dagen etter.",
+    "source_name": "3. skift",
+    "total_minutes": 90, "active_minutes": 25, "difficulty": "enkel",
+    "tags": ["tradisjon", "gryte", "restemat", "barnevennlig"],
+    "ingredients": [
+      { "name": "Grytekjøtt av storfe", "quantity": 500, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Svinenakke", "quantity": 500, "unit": "g" }] },
+      { "name": "Poteter", "quantity": 1, "unit": "kg", "category": "frukt-gront" },
+      { "name": "Gulrot", "quantity": 3, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Kålrot", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Purre", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Kjøttbuljong", "quantity": 1, "unit": "terning", "category": "torrvarer" },
+      { "name": "Laurbærblad", "quantity": 2, "unit": "stk", "category": "torrvarer", "optional": true },
+      { "name": "Flatbrød", "quantity": 1, "unit": "pk", "category": "brod", "optional": true }
+    ],
+    "steps": [
+      "Skjær kjøttet i terninger og brun det i en stor gryte.",
+      "Ha i hakket løk, buljong, laurbær og vann så det så vidt dekker. Småkok under lokk i 40 minutter.",
+      "Skrell og del poteter, gulrot og kålrot i terninger. Ha dem i gryta og kok i 25 minutter til.",
+      "Rør godt rundt så noen av potetene moses og gryta tykner. Ha i purre de siste 5 minuttene.",
+      "Smak til med salt og pepper. Server med flatbrød."
+    ]
+  },
+  {
+    "title": "Kjøttkaker i brun saus med ertestuing",
+    "description": "Ekte husmannskost. Litt arbeid, men det blir nok til en middag med rester.",
+    "source_name": "3. skift",
+    "total_minutes": 60, "active_minutes": 45, "difficulty": "middels",
+    "tags": ["kjøttdeig", "tradisjon", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kjøttdeig av storfe", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Potetmel", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Melk", "quantity": 1, "unit": "dl", "category": "meieri" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Muskat", "quantity": 0.5, "unit": "ts", "category": "torrvarer" },
+      { "name": "Smør", "quantity": 40, "unit": "g", "category": "meieri" },
+      { "name": "Hvetemel", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Kjøttbuljong", "quantity": 5, "unit": "dl", "category": "torrvarer" },
+      { "name": "Frosne erter", "quantity": 400, "unit": "g", "category": "frys" },
+      { "name": "Poteter", "quantity": 1, "unit": "kg", "category": "frukt-gront" },
+      { "name": "Tyttebærsyltetøy", "quantity": 1, "unit": "glass", "category": "torrvarer", "optional": true }
+    ],
+    "steps": [
+      "Bland kjøttdeig, salt, pepper, muskat og potetmel. Spe med melk litt etter litt. Rør inn finhakket løk.",
+      "Form til kaker med en våt skje og stek dem brune i smør. Sett på potetene.",
+      "Brun smør og mel i en kjele til det er nøttebrunt. Spe med buljong og visp til en jevn saus.",
+      "Legg kjøttkakene i sausen og la dem trekke i 15 minutter.",
+      "Kok ertene, mos dem grovt med litt smør og salt (eller lag stuing med melk og mel). Server med poteter og tyttebær."
+    ]
+  },
+  {
+    "title": "Fiskegrateng",
+    "description": "Myk og mild grateng med makaroni. Barnefavoritt, og fin å lage dobbelt av og fryse.",
+    "source_name": "3. skift",
+    "total_minutes": 60, "active_minutes": 25, "difficulty": "middels",
+    "tags": ["fisk", "ovn", "barnevennlig", "tradisjon"],
+    "ingredients": [
+      { "name": "Sei eller torsk", "quantity": 500, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Frossen fisk", "quantity": 500, "unit": "g" }] },
+      { "name": "Makaroni", "quantity": 200, "unit": "g", "category": "torrvarer" },
+      { "name": "Smør", "quantity": 50, "unit": "g", "category": "meieri" },
+      { "name": "Hvetemel", "quantity": 0.75, "unit": "dl", "category": "torrvarer" },
+      { "name": "Melk", "quantity": 6, "unit": "dl", "category": "meieri" },
+      { "name": "Egg", "quantity": 3, "unit": "stk", "category": "meieri" },
+      { "name": "Revet ost", "quantity": 100, "unit": "g", "category": "meieri" },
+      { "name": "Kavring", "quantity": 2, "unit": "ss", "category": "brod", "note": "Eller griljermel" },
+      { "name": "Gulrot", "quantity": 4, "unit": "stk", "category": "frukt-gront", "note": "Til råkost" },
+      { "name": "Muskat", "quantity": 0.5, "unit": "ts", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Sett ovnen på 200 grader. Kok makaronien, og dryss salt på fisken.",
+      "Smelt smøret, rør inn melet og spe med melk til en tykk saus. La den koke et par minutter og avkjøles litt. Rør inn eggeplommene, muskat, salt og pepper.",
+      "Skjær fisken i biter og vend den inn sammen med makaronien. Pisk eggehvitene stive og vend dem forsiktig inn.",
+      "Ha det i en smurt form, strø over ost og kavring, og stek i ca. 35 minutter til gratengen er hevet og gyllen.",
+      "Server med revet gulrot."
+    ]
+  },
+  {
+    "title": "Pannekaker",
+    "description": "Tynne pannekaker til middag, med bacon og blåbærsyltetøy. Røren kan godt lages om morgenen.",
+    "source_name": "3. skift",
+    "total_minutes": 40, "active_minutes": 30, "difficulty": "enkel",
+    "tags": ["egg", "barnevennlig", "billig", "tradisjon"],
+    "ingredients": [
+      { "name": "Hvetemel", "quantity": 3, "unit": "dl", "category": "torrvarer", "alternatives": [{ "name": "Sammalt hvete", "quantity": 3, "unit": "dl" }] },
+      { "name": "Melk", "quantity": 6, "unit": "dl", "category": "meieri" },
+      { "name": "Egg", "quantity": 4, "unit": "stk", "category": "meieri" },
+      { "name": "Smør", "quantity": 50, "unit": "g", "category": "meieri" },
+      { "name": "Bacon", "quantity": 2, "unit": "pk", "category": "kjott-fisk", "optional": true },
+      { "name": "Blåbærsyltetøy", "quantity": 1, "unit": "glass", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Visp mel og halvparten av melka klumpfritt. Spe med resten av melka, egg og en klype salt.",
+      "La røren svelle i minst 15 minutter.",
+      "Stek bacon sprøtt i ovnen på 200 grader mens røren står.",
+      "Stek tynne pannekaker i smør i en varm panne.",
+      "Server med bacon og syltetøy."
+    ]
+  },
+  {
+    "title": "Bergensk fiskesuppe",
+    "description": "Kremet suppe med fisk og grønnsaker i julienne. Litt surt og søtt, slik den skal være.",
+    "source_name": "3. skift",
+    "total_minutes": 40, "active_minutes": 30, "difficulty": "middels",
+    "tags": ["fisk", "suppe", "tradisjon"],
+    "ingredients": [
+      { "name": "Fiskekraft", "quantity": 1, "unit": "l", "category": "torrvarer" },
+      { "name": "Torsk", "quantity": 300, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Laks", "quantity": 200, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Gulrot", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Purre", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sellerirot", "quantity": 0.25, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Matfløte", "quantity": 3, "unit": "dl", "category": "meieri" },
+      { "name": "Smør", "quantity": 30, "unit": "g", "category": "meieri" },
+      { "name": "Hvetemel", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Eddik", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Sukker", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Fiskeboller", "quantity": 1, "unit": "boks", "category": "torrvarer", "optional": true },
+      { "name": "Gressløk", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Skjær gulrot, purre og selleri i tynne strimler.",
+      "Smelt smøret, rør inn melet og spe med fiskekraften litt om gangen. Ha i fløten og kok opp.",
+      "Ha i grønnsakene og kok i 5 minutter.",
+      "Legg i fisken i biter (og fiskeboller) og la det trekke i 5 minutter uten å koke.",
+      "Smak til med eddik, sukker, salt og pepper. Strø over gressløk."
+    ]
+  },
+  {
+    "title": "Chili sin carne",
+    "description": "Bønnegryte med mye smak og lite arbeid. Kan lages mild for barna og fryses i porsjoner.",
+    "source_name": "3. skift",
+    "total_minutes": 45, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["vegetar", "gryte", "billig"],
+    "ingredients": [
+      { "name": "Kidneybønner", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Svarte bønner", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Hakkede tomater", "quantity": 2, "unit": "boks", "category": "torrvarer" },
+      { "name": "Røde linser", "quantity": 1, "unit": "dl", "category": "torrvarer" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Paprika", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Spisskummen", "quantity": 2, "unit": "ts", "category": "torrvarer" },
+      { "name": "Paprikapulver", "quantity": 2, "unit": "ts", "category": "torrvarer" },
+      { "name": "Mais", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Rømme", "quantity": 1, "unit": "beger", "category": "meieri" },
+      { "name": "Ris", "quantity": 3, "unit": "dl", "category": "torrvarer", "alternatives": [{ "name": "Tortillachips", "quantity": 1, "unit": "pose" }] }
+    ],
+    "steps": [
+      "Fres hakket løk, paprika og hvitløk mykt i olje. Tilsett krydderne og stek ett minutt.",
+      "Ha i tomater, skylte bønner, linser og 2 dl vann. Småkok i 30 minutter. Rør innimellom.",
+      "Sett på risen.",
+      "Rør inn maisen og smak til med salt. Sett fram chili til de voksne.",
+      "Server med ris og rømme."
+    ]
+  },
+  {
+    "title": "Lasagne",
+    "description": "Klassisk lasagne med kjøttsaus og hvit saus. Lag den i helgen; rester er gull.",
+    "source_name": "3. skift",
+    "total_minutes": 90, "active_minutes": 40, "difficulty": "middels",
+    "tags": ["kjøttdeig", "ovn", "barnevennlig", "helg"],
+    "ingredients": [
+      { "name": "Kjøttdeig", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Lasagneplater", "quantity": 1, "unit": "pk", "category": "torrvarer" },
+      { "name": "Hakkede tomater", "quantity": 2, "unit": "boks", "category": "torrvarer" },
+      { "name": "Tomatpuré", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Gulrot", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Smør", "quantity": 40, "unit": "g", "category": "meieri" },
+      { "name": "Hvetemel", "quantity": 0.5, "unit": "dl", "category": "torrvarer" },
+      { "name": "Melk", "quantity": 6, "unit": "dl", "category": "meieri" },
+      { "name": "Revet ost", "quantity": 150, "unit": "g", "category": "meieri" },
+      { "name": "Salat", "quantity": 1, "unit": "pose", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Brun kjøttdeigen. Ha i hakket løk, revet gulrot og hvitløk og stek videre. Tilsett tomatpuré, tomater, salt og pepper og småkok i 20 minutter.",
+      "Lag hvit saus: smelt smør, rør inn mel og spe med melk. Kok i noen minutter og smak til med salt og muskat.",
+      "Sett ovnen på 200 grader. Legg lagvis i en form: kjøttsaus, plater, hvit saus. Avslutt med hvit saus og ost.",
+      "Stek i 40 minutter til platene er møre og osten gyllen. La den hvile 10 minutter.",
+      "Server med salat."
+    ]
+  },
+  {
+    "title": "Hjemmelaget pizza i langpanne",
+    "description": "Luftig bunn som hever mens dere gjør andre ting. Barna kan legge på fyllet selv.",
+    "source_name": "3. skift",
+    "total_minutes": 100, "active_minutes": 30, "difficulty": "middels",
+    "tags": ["fredag", "ovn", "barnevennlig"],
+    "ingredients": [
+      { "name": "Hvetemel", "quantity": 6, "unit": "dl", "category": "torrvarer" },
+      { "name": "Tørrgjær", "quantity": 1, "unit": "pose", "category": "torrvarer", "alternatives": [{ "name": "Fersk gjær", "quantity": 0.5, "unit": "pk" }] },
+      { "name": "Olivenolje", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Pizzasaus", "quantity": 1, "unit": "boks", "category": "torrvarer", "alternatives": [{ "name": "Hakkede tomater", "quantity": 1, "unit": "boks" }] },
+      { "name": "Revet mozzarella", "quantity": 250, "unit": "g", "category": "meieri" },
+      { "name": "Skinke", "quantity": 1, "unit": "pk", "category": "kjott-fisk", "alternatives": [{ "name": "Pepperoni", "quantity": 1, "unit": "pk" }] },
+      { "name": "Sjampinjong", "quantity": 1, "unit": "boks", "category": "frukt-gront", "optional": true },
+      { "name": "Paprika", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true },
+      { "name": "Oregano", "quantity": 1, "unit": "ts", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Bland mel, gjær og 1 ts salt. Tilsett 3,5 dl lunkent vann og olje, og elt til en myk deig.",
+      "La deigen heve under klede i ca. 1 time.",
+      "Sett ovnen på 250 grader. Trykk deigen ut på en smurt langpanne.",
+      "Smør på saus og legg på fyll og ost. Strø over oregano.",
+      "Stek nederst i ovnen i 12–15 minutter til bunnen er sprø."
+    ]
+  },
+  {
+    "title": "Shakshuka",
+    "description": "Egg som pocheres i krydret tomatsaus. Rask, billig og vegetar. Godt brød er et must.",
+    "source_name": "3. skift",
+    "total_minutes": 30, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["vegetar", "egg", "rask", "billig"],
+    "ingredients": [
+      { "name": "Egg", "quantity": 6, "unit": "stk", "category": "meieri" },
+      { "name": "Hakkede tomater", "quantity": 2, "unit": "boks", "category": "torrvarer" },
+      { "name": "Paprika", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Spisskummen", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Paprikapulver", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Fetaost", "quantity": 100, "unit": "g", "category": "meieri", "optional": true },
+      { "name": "Grovt brød", "quantity": 1, "unit": "stk", "category": "brod" }
+    ],
+    "steps": [
+      "Fres hakket løk, paprika og hvitløk mykt i en stor panne.",
+      "Tilsett krydder og tomater, og småkok i 10 minutter til sausen tykner. Smak til med salt.",
+      "Lag små groper i sausen og knekk et egg i hver.",
+      "Legg på lokk og la det trekke i 6–8 minutter til hvitene har stivnet.",
+      "Smuldre over feta og server rett fra panna med brød."
+    ]
+  },
+  {
+    "title": "Teriyakilaks med ris og brokkoli",
+    "description": "Blank, søt og salt laks som barn liker. Sausen lager du på to minutter.",
+    "source_name": "3. skift",
+    "total_minutes": 25, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["fisk", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Laksefilet", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Soyasaus", "quantity": 4, "unit": "ss", "category": "torrvarer" },
+      { "name": "Honning", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Ingefær", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 1, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Ris", "quantity": 3, "unit": "dl", "category": "torrvarer" },
+      { "name": "Brokkoli", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sesamfrø", "quantity": 1, "unit": "ss", "category": "torrvarer", "optional": true }
+    ],
+    "steps": [
+      "Sett på risen.",
+      "Rør sammen soyasaus, honning, revet ingefær og hvitløk.",
+      "Stek laksebitene i en panne, 3 minutter per side. Hell over sausen og la den koke inn til den blir blank.",
+      "Kok eller damp brokkolien i 4 minutter.",
+      "Server med ris og strø over sesamfrø."
+    ]
+  },
+  {
+    "title": "Kjernemelksmarinert helstekt kylling",
+    "description": "Kjent fra Samin Nosrat (NYT Cooking): kyllingen ligger i kjernemelk over natten og blir saftig med sprø skinn. Lite arbeid, men planlegg dagen før.",
+    "source_name": "Inspirert av Samin Nosrat (NYT Cooking)",
+    "total_minutes": 80, "active_minutes": 15, "difficulty": "middels",
+    "tags": ["kylling", "ovn", "helg", "klassiker", "planlegg dagen før"],
+    "ingredients": [
+      { "name": "Hel kylling", "quantity": 1.4, "unit": "kg", "category": "kjott-fisk" },
+      { "name": "Kulturmelk", "quantity": 5, "unit": "dl", "category": "meieri", "note": "Kjernemelk er vanskelig å få tak i; kulturmelk gjør samme nytten" },
+      { "name": "Salt", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Poteter", "quantity": 1, "unit": "kg", "category": "frukt-gront" },
+      { "name": "Gulrot", "quantity": 4, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sitron", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true },
+      { "name": "Salat", "quantity": 1, "unit": "pose", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Kvelden før: gni kyllingen med salt, legg den i en pose og hell over kulturmelken. Lukk posen og legg den i kjøleskapet.",
+      "Ta ut kyllingen en halvtime før steking, tørk av det meste av melken og bind beina sammen.",
+      "Sett ovnen på 210 grader. Legg kyllingen i en form med poteter og gulrot i biter rundt.",
+      "Stek i ca. 60 minutter. Snu formen etter 20 minutter. Kyllingen er ferdig når kjøttsaften er klar og skinnet er mørkt gyllent.",
+      "La den hvile 10 minutter før du deler den. Server med grønnsakene, sitronbåter og salat."
+    ]
+  },
+  {
+    "title": "Svinefilet med sopp og fløtesaus",
+    "description": "Rask hverdagsmiddag med mør svinefilet. Godt med poteter eller pasta.",
+    "source_name": "3. skift",
+    "total_minutes": 30, "active_minutes": 25, "difficulty": "enkel",
+    "tags": ["svin", "kremet", "hverdag"],
+    "ingredients": [
+      { "name": "Svinefilet", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Sjampinjong", "quantity": 250, "unit": "g", "category": "frukt-gront" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Matfløte", "quantity": 3, "unit": "dl", "category": "meieri" },
+      { "name": "Kyllingbuljong", "quantity": 1, "unit": "dl", "category": "torrvarer" },
+      { "name": "Sennep", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Mandelpoteter", "quantity": 800, "unit": "g", "category": "frukt-gront", "alternatives": [{ "name": "Tagliatelle", "quantity": 400, "unit": "g" }] },
+      { "name": "Frosne erter", "quantity": 200, "unit": "g", "category": "frys", "optional": true }
+    ],
+    "steps": [
+      "Sett på potetene. Skjær filet i medaljonger og krydre med salt og pepper.",
+      "Stek medaljongene raskt på høy varme, 2 minutter per side. Ta dem ut.",
+      "Stek sopp og hakket løk gyllent i samme panne.",
+      "Hell i fløte, buljong og sennep og kok sausen litt inn. Legg kjøttet tilbake og la det trekke i 3–4 minutter.",
+      "Server med poteter og erter."
+    ]
+  },
+  {
+    "title": "Ovnsbakt søtpotet med kikerter og feta",
+    "description": "Vegetar langpanne med søtpotet, sprø kikerter og yoghurtdressing. Nesten bare ventetid.",
+    "source_name": "3. skift",
+    "total_minutes": 40, "active_minutes": 10, "difficulty": "enkel",
+    "tags": ["vegetar", "langpanne", "sunn"],
+    "ingredients": [
+      { "name": "Søtpotet", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Kikerter", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Rødløk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Spisskummen", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Fetaost", "quantity": 150, "unit": "g", "category": "meieri" },
+      { "name": "Gresk yoghurt", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Sitron", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Spinat", "quantity": 65, "unit": "g", "category": "frukt-gront", "optional": true },
+      { "name": "Olivenolje", "quantity": 3, "unit": "ss", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Sett ovnen på 220 grader.",
+      "Skjær søtpotet i terninger og rødløk i båter. Vend med skylte kikerter, olje, spisskummen og salt på en langpanne.",
+      "Stek i 30 minutter til søtpoteten er myk og kikertene sprø.",
+      "Rør yoghurt med sitronsaft og litt salt.",
+      "Server på spinat med smuldret feta og dressing."
+    ]
+  },
+  {
+    "title": "Thai rød karri med reker",
+    "description": "Rask karri med kokosmelk og grønnsaker. Bruk lite karripasta til barna og ha chili ved siden av.",
+    "source_name": "3. skift",
+    "total_minutes": 25, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["skalldyr", "rask", "gryte"],
+    "ingredients": [
+      { "name": "Reker uten skall", "quantity": 400, "unit": "g", "category": "frys", "alternatives": [{ "name": "Kyllingfilet", "quantity": 500, "unit": "g" }] },
+      { "name": "Rød karripasta", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Kokosmelk", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Paprika", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sukkererter", "quantity": 150, "unit": "g", "category": "frukt-gront" },
+      { "name": "Fiskesaus", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Lime", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Jasminris", "quantity": 3, "unit": "dl", "category": "torrvarer" },
+      { "name": "Thaibasilikum", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Sett på risen.",
+      "Fres karripastaen i litt olje i ett minutt. Hell i kokosmelken og kok opp.",
+      "Ha i paprikastrimler og sukkererter og kok i 3 minutter.",
+      "Ha i rekene og la dem trekke til de er varme (kokes de, blir de seige). Smak til med fiskesaus og lime.",
+      "Server med ris og basilikum."
+    ]
+  },
+  {
+    "title": "Kremet kyllingsuppe med grønnsaker",
+    "description": "Myk og varmende suppe på en kveld der noen er småforkjølet. Rester blir lunsj.",
+    "source_name": "3. skift",
+    "total_minutes": 45, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["kylling", "suppe", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kyllinglårfilet", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Kyllingbuljong", "quantity": 1.2, "unit": "l", "category": "torrvarer" },
+      { "name": "Gulrot", "quantity": 3, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Purre", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Stangselleri", "quantity": 2, "unit": "stk", "category": "frukt-gront", "optional": true },
+      { "name": "Poteter", "quantity": 400, "unit": "g", "category": "frukt-gront" },
+      { "name": "Matfløte", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Grovt brød", "quantity": 1, "unit": "stk", "category": "brod" }
+    ],
+    "steps": [
+      "Kok opp buljongen og legg i hele kyllingfileter. La dem trekke i 15 minutter.",
+      "Ta ut kyllingen. Ha grønnsaker og poteter i terninger i kraften og kok i 15 minutter.",
+      "Riv kyllingen i biter med to gafler.",
+      "Ha kyllingen og fløten tilbake i suppa og varm opp. Smak til med salt og pepper.",
+      "Server med godt brød."
+    ]
+  },
+  {
+    "title": "Bakt torsk med persillesmør og potetmos",
+    "description": "Enkel og elegant: torsken bakes i ovnen mens moset lages.",
+    "source_name": "3. skift",
+    "total_minutes": 35, "active_minutes": 25, "difficulty": "middels",
+    "tags": ["fisk", "ovn", "sunn"],
+    "ingredients": [
+      { "name": "Torskefilet", "quantity": 600, "unit": "g", "category": "kjott-fisk", "alternatives": [{ "name": "Skrei", "quantity": 600, "unit": "g", "note": "I sesong januar–april" }] },
+      { "name": "Poteter", "quantity": 1, "unit": "kg", "category": "frukt-gront" },
+      { "name": "Melk", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Smør", "quantity": 100, "unit": "g", "category": "meieri" },
+      { "name": "Fersk persille", "quantity": 1, "unit": "potte", "category": "frukt-gront" },
+      { "name": "Sitron", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Gulrot", "quantity": 4, "unit": "stk", "category": "frukt-gront" }
+    ],
+    "steps": [
+      "Kok potetene og gulrøttene. Sett ovnen på 200 grader.",
+      "Legg torsken i en smurt form, dryss over salt og bak i 12–15 minutter til den så vidt flaker seg.",
+      "Rør sammen halvparten av smøret med hakket persille, revet sitronskall og litt salt.",
+      "Mos potetene med varm melk, resten av smøret og salt.",
+      "Server fisken med en klatt persillesmør på toppen, mos og gulrøtter."
+    ]
+  }
+]
