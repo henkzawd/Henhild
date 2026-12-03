@@ -12,6 +12,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { proposeMenu } from "@/lib/ai/menu";
 import { AiUnavailable } from "@/lib/ai/run";
+import { recipeFromPhotos, type PhotoImage } from "@/lib/ai/recipe-photo";
 import { eveningEvents } from "@/lib/calendar/server";
 import { syncMenuToList } from "@/lib/shopping/server";
 
@@ -169,6 +170,33 @@ export async function importRecipeFromUrl(_prev: ActionResult | null, form: Form
   const recipe = extractRecipeFromHtml(html, url);
   if (!recipe) {
     return { ok: false, error: "Fant ingen oppskrift på siden. Du kan skrive den inn selv nedenfor." };
+  }
+  const id = await insertRecipe(recipe);
+  if (!id) return { ok: false, error: "Kunne ikke lagre oppskriften." };
+  redirect(`/mat/oppskrifter/${id}`);
+}
+
+/** "Fra bilde": Claude reads one or more photos of a recipe and saves it. */
+export async function importRecipeFromPhotos(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const profile = await requireProfile();
+  const files = form.getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+  if (files.length === 0) return { ok: false, error: "Velg eller ta et bilde først." };
+  if (files.length > 5) return { ok: false, error: "Maks 5 bilder om gangen." };
+  const types = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  const images: PhotoImage[] = [];
+  for (const f of files) {
+    if (!types.includes(f.type)) return { ok: false, error: "Bildet må være JPG, PNG eller WebP." };
+    if (f.size > 3_900_000) return { ok: false, error: "Bildet er for stort. Prøv igjen, eller velg færre bilder." };
+    images.push({ data: Buffer.from(await f.arrayBuffer()).toString("base64"), mediaType: f.type as PhotoImage["mediaType"] });
+  }
+
+  let recipe: Awaited<ReturnType<typeof recipeFromPhotos>>;
+  try {
+    recipe = await recipeFromPhotos(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, images);
+  } catch (err) {
+    if (err instanceof AiUnavailable) return { ok: false, error: err.message };
+    if (err instanceof Anthropic.APIError) return { ok: false, error: "Claude svarte ikke. Prøv igjen om litt." };
+    throw err;
   }
   const id = await insertRecipe(recipe);
   if (!id) return { ok: false, error: "Kunne ikke lagre oppskriften." };

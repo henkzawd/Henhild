@@ -5,15 +5,25 @@ import { Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createRecipeManually, importRecipeFromUrl } from "../../actions";
+import { PhotoForm } from "./photo-form";
 
 const field = "w-full rounded-md border border-border bg-surface px-4 py-3 text-base placeholder:text-muted-foreground focus:border-accent focus:outline-none";
 
-export function NewRecipeForms() {
+export function NewRecipeForms({ ai }: { ai: boolean }) {
   const [importState, importAction, importing] = useActionState(importRecipeFromUrl, null);
   const [manualState, manualAction, saving] = useActionState(createRecipeManually, null);
 
   return (
     <div className="space-y-10 px-5 pb-10">
+      <section>
+        <h2 className="text-lg font-medium">Fra et bilde</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Ta bilde av en oppskrift i en kokebok, et blad eller på en lapp, så skriver Claude den av for deg. Går oppskriften over
+          flere sider, legger du til ett bilde per side.
+        </p>
+        <PhotoForm ai={ai} />
+      </section>
+
       <section>
         <h2 className="text-lg font-medium">Fra en lenke</h2>
         <p className="mb-3 text-sm text-muted-foreground">
