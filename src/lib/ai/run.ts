@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fromOsloParts, osloParts } from "@/lib/tasks/recurrence";
-import { AI_MODEL, hasAnthropicKey, NOK_PER_USD, PRICES } from "./config";
+import { AI_MODEL, hasAnthropicKey, MODEL_PRICES, NOK_PER_USD, PRICES } from "./config";
 
 export class AiUnavailable extends Error {}
 
@@ -14,12 +14,14 @@ type Usage = {
   server_tool_use?: { web_search_requests?: number } | null;
 };
 
-export function costNok(usage: Usage) {
+export function costNok(usage: Usage, model = AI_MODEL) {
+  // Unknown (newer) models are counted at the higher price, to stay on the safe side of the budget.
+  const p = MODEL_PRICES[model.replace(/-\d{8}$/, "")] ?? MODEL_PRICES[AI_MODEL];
   const usd =
-    (usage.input_tokens * PRICES.input +
-      usage.output_tokens * PRICES.output +
-      (usage.cache_read_input_tokens ?? 0) * PRICES.cacheRead +
-      (usage.cache_creation_input_tokens ?? 0) * PRICES.cacheWrite) /
+    (usage.input_tokens * p.input +
+      usage.output_tokens * p.output +
+      (usage.cache_read_input_tokens ?? 0) * p.cacheRead +
+      (usage.cache_creation_input_tokens ?? 0) * p.cacheWrite) /
       1_000_000 +
     (usage.server_tool_use?.web_search_requests ?? 0) * PRICES.perWebSearch;
   return usd * NOK_PER_USD;
@@ -63,7 +65,7 @@ export async function aiSession(
       cache_read_tokens: usage.cache_read_input_tokens ?? 0,
       cache_write_tokens: usage.cache_creation_input_tokens ?? 0,
       web_searches: usage.server_tool_use?.web_search_requests ?? 0,
-      cost_nok: costNok(usage),
+      cost_nok: costNok(usage, model),
     });
   }
   return { client, record };

@@ -8,6 +8,8 @@ import { completeTask, TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
 import { describeRecurrence, fromOsloParts, osloParts, type Recurrence } from "@/lib/tasks/recurrence";
 import { describeDue, osloDate } from "@/lib/tasks/group";
 import { sendPush } from "@/lib/push/server";
+import { householdEvents } from "@/lib/calendar/server";
+import { isBilling, monthlyAmount, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Billing, type Subscription } from "@/lib/subscriptions";
 
 export type McpContext = { admin: SupabaseClient; householdId: string; userId: string };
 
@@ -497,6 +499,175 @@ export const TOOLS: Tool[] = [
         forfalte_oppgaver: tasks.filter((t) => t.forfalt),
         varer_paa_handlelisten: count ?? 0,
       };
+    },
+  },
+  {
+    name: "hent_kalender",
+    description:
+      "Avtaler i familiens kalendere (begge voksne) for en periode. Bruk dette før ukesmenyen lages, for å se kvelder der en voksen er borte.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        fra: { type: "string", description: "ÅÅÅÅ-MM-DD, standard i dag" },
+        dager: { type: "integer", description: "Antall dager, standard 7, maks 31" },
+      },
+    },
+    run: async (ctx, args) => {
+      const from = str(args.fra) && DATE.test(str(args.fra)!) ? str(args.fra)! : todayInOslo();
+      const days = Math.min(31, Math.max(1, int(args.dager) ?? 7));
+      const events = await householdEvents(ctx.admin, ctx.householdId, from, addDays(from, days - 1));
+      return events.map((e) => ({
+        tittel: e.title,
+        fra_dato: e.startDate,
+        til_dato: e.endDate,
+        klokka: e.time,
+        slutt: e.endTime,
+        sted: e.location,
+        hvem: e.owner,
+      }));
+    },
+  },
+  {
+    name: "hent_onskeliste",
+    description: "Ønskelisten: ting familien vurderer å kjøpe, med siste pris, laveste pris og målpris.",
+    inputSchema: { type: "object", properties: {} },
+    run: async (ctx) => {
+      const { data } = await ctx.admin
+        .from("wishes")
+        .select("id, title, url, notes, target_price, last_price, last_store, lowest_price, check_frequency, last_checked_at, status")
+        .eq("household_id", ctx.householdId)
+        .neq("status", "archived")
+        .order("created_at", { ascending: false });
+      return data ?? [];
+    },
+  },
+  {
+    name: "legg_til_onske",
+    description: "Legger noe på ønskelisten, med valgfri produktlenke og målpris. Appen sjekker prisen jevnlig og varsler ved prisfall.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tittel: { type: "string" },
+        lenke: { type: "string", description: "https-lenke til produktsiden" },
+        detaljer: { type: "string" },
+        maalpris: { type: "number", description: "Varsle når prisen er på eller under dette (kr)" },
+        sjekk: { type: "string", enum: ["daily", "weekly", "never"], description: "Hvor ofte prisen sjekkes, standard weekly" },
+      },
+      required: ["tittel"],
+    },
+    run: async (ctx, args) => {
+      const title = str(args.tittel);
+      if (!title) throw new ToolError("Mangler tittel.");
+      const url = str(args.lenke);
+      if (url && !/^https?:\/\//.test(url)) throw new ToolError("Lenken må starte med https://");
+      const freq = ["daily", "weekly", "never"].includes(String(args.sjekk)) ? String(args.sjekk) : "weekly";
+      const { data, error } = await ctx.admin
+        .from("wishes")
+        .insert({
+          household_id: ctx.householdId,
+          created_by: ctx.userId,
+          title,
+          url,
+          notes: str(args.detaljer),
+          target_price: typeof args.maalpris === "number" ? Math.round(args.maalpris) : null,
+          check_frequency: freq,
+          source: "claude",
+        })
+        .select("id, title")
+        .single();
+      if (error || !data) throw new ToolError("Kunne ikke lagre ønsket.");
+      await log(ctx, "added_wish", "wish", data.id, { title });
+      return { lagt_til: data };
+    },
+  },
+  {
+    name: "registrer_pris",
+    description: "Lagrer en pris du har funnet for et ønske (f.eks. etter et nettsøk), så den kommer med i prishistorikken.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        onske_id: { type: "string" },
+        pris: { type: "number" },
+        butikk: { type: "string" },
+        lenke: { type: "string" },
+      },
+      required: ["onske_id", "pris"],
+    },
+    run: async (ctx, args) => {
+      const id = str(args.onske_id);
+      const price = typeof args.pris === "number" && args.pris > 0 ? args.pris : null;
+      if (!id || !price) throw new ToolError("Mangler ønske eller pris.");
+      const { data: wish } = await ctx.admin
+        .from("wishes")
+        .select("id, lowest_price")
+        .eq("id", id)
+        .eq("household_id", ctx.householdId)
+        .maybeSingle();
+      if (!wish) throw new ToolError("Fant ikke ønsket.");
+      const store = str(args.butikk);
+      const url = str(args.lenke);
+      await ctx.admin.from("price_observations").insert({ household_id: ctx.householdId, wish_id: id, price, store, url, source: "claude" });
+      const lowest = wish.lowest_price === null ? price : Math.min(Number(wish.lowest_price), price);
+      await ctx.admin
+        .from("wishes")
+        .update({ last_price: price, last_store: store, last_price_url: url, lowest_price: lowest, last_checked_at: new Date().toISOString() })
+        .eq("id", id);
+      await log(ctx, "price", "wish", id, { price, store });
+      return { lagret: true, laveste_pris: lowest };
+    },
+  },
+  {
+    name: "hent_abonnementer",
+    description: "Familiens abonnementer og faste kostnader, med beløp, hvor ofte og neste trekk, pluss sum per måned.",
+    inputSchema: { type: "object", properties: {} },
+    run: async (ctx) => {
+      const { data } = await ctx.admin
+        .from("subscriptions")
+        .select("id, name, amount_nok, billing, next_charge, category, active")
+        .eq("household_id", ctx.householdId)
+        .order("name");
+      const rows = (data ?? []).map((r) => ({ ...r, amount_nok: Number(r.amount_nok) }));
+      const perMonth = rows.filter((r) => r.active).reduce((sum, r) => sum + monthlyAmount(r.amount_nok, r.billing as Billing), 0);
+      return { abonnementer: rows, sum_per_maned: Math.round(perMonth), sum_per_aar: Math.round(perMonth * 12) };
+    },
+  },
+  {
+    name: "legg_til_abonnement",
+    description: "Registrerer et abonnement eller en fast kostnad. Årlige og halvårlige får automatisk en påminnelse en uke før fornyelse.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        navn: { type: "string" },
+        belop: { type: "number", description: "Kroner per trekk" },
+        hyppighet: { type: "string", enum: ["week", "month", "quarter", "halfyear", "year"] },
+        neste_trekk: { type: "string", description: "ÅÅÅÅ-MM-DD (valgfritt)" },
+        kategori: { type: "string" },
+      },
+      required: ["navn", "belop", "hyppighet"],
+    },
+    run: async (ctx, args) => {
+      const name = str(args.navn);
+      const amount = typeof args.belop === "number" && args.belop >= 0 ? args.belop : null;
+      if (!name || amount === null || !isBilling(args.hyppighet)) throw new ToolError("Mangler navn, beløp eller hyppighet.");
+      const next = str(args.neste_trekk);
+      const { data, error } = await ctx.admin
+        .from("subscriptions")
+        .insert({
+          household_id: ctx.householdId,
+          created_by: ctx.userId,
+          name,
+          amount_nok: amount,
+          billing: args.hyppighet,
+          next_charge: next && DATE.test(next) ? next : null,
+          category: str(args.kategori),
+          source: "claude",
+        })
+        .select(SUBSCRIPTION_COLUMNS)
+        .single();
+      if (error || !data) throw new ToolError("Kunne ikke lagre abonnementet.");
+      await syncRenewalTask(ctx.admin, data as Subscription);
+      await log(ctx, "added_subscription", "subscription", (data as Subscription).id, { name });
+      return { lagt_til: { id: (data as Subscription).id, navn: name } };
     },
   },
 ];

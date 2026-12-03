@@ -25,10 +25,12 @@ async function authenticate(token: string | null): Promise<McpContext | null> {
   return { admin, householdId: data.household_id, userId: data.user_id };
 }
 
-const INSTRUCTIONS = `3. skift er familiens app for middag, handleliste og oppgaver hjemme (Oslo, norsk tid).
+const INSTRUCTIONS = `3. skift er familiens app for middag, handleliste, oppgaver, kalender, ønskeliste og abonnementer (Oslo, norsk tid).
 Svar på norsk. Mengder i oppskrifter gjelder 2 voksne + 1 barn. Alt du skriver logges som «Claude».
 Ukesmeny: hent oppskrifter, velg retter som deler ingredienser, varier mellom fisk, kjøtt og vegetar, ta hensyn til
-karakterer og hva som er prioritert, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten.`;
+karakterer og hva som er prioritert, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten.
+Sjekk kalenderen først: kvelder der en voksen er borte (julebord, D&D, LAN, venner o.l.) får en enkel middag for 1 voksen + 1 barn
+(fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester), med voksne=1 og barn=1.`;
 
 type RpcRequest = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> };
 

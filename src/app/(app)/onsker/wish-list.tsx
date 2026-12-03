@@ -1,0 +1,249 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { ExternalLink, Gift, Plus, RefreshCw, TrendingDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import type { Wish } from "@/lib/wishes/check";
+import { addManualPrice, checkPriceNow, deleteWish, saveWish, setWishStatus, type Result, type WishInput } from "./actions";
+import { PriceChart, type PricePoint } from "./price-chart";
+
+const kr = (n: number) => `${Math.round(n).toLocaleString("nb-NO")} kr`;
+const FREQ = { daily: "Hver dag", weekly: "Hver uke", never: "Aldri" } as const;
+const ago = (iso: string) => new Date(iso).toLocaleDateString("nb-NO", { day: "numeric", month: "short", timeZone: "Europe/Oslo" });
+
+export function WishList({
+  wishes,
+  history,
+  focusId,
+  claude,
+}: {
+  wishes: Wish[];
+  history: Record<string, PricePoint[]>;
+  focusId: string | null;
+  claude: boolean;
+}) {
+  const [openId, setOpenId] = useState<string | null>(focusId);
+  const [adding, setAdding] = useState(false);
+  const active = wishes.filter((w) => w.status === "active");
+  const bought = wishes.filter((w) => w.status === "bought");
+
+  return (
+    <div className="space-y-4 px-5 pb-10">
+      {adding ? (
+        <WishForm claude={claude} onDone={() => setAdding(false)} />
+      ) : (
+        <Button className="w-full" onClick={() => setAdding(true)}>
+          <Plus /> Nytt ønske
+        </Button>
+      )}
+
+      {!active.length && !adding && (
+        <EmptyState icon={<Gift />} title="Ingen ønsker ennå">
+          Legg inn større ting dere vurderer å kjøpe. Appen følger med på prisen og sier fra når den faller.
+        </EmptyState>
+      )}
+
+      <ul className="space-y-3">
+        {active.map((w) => (
+          <WishCard key={w.id} wish={w} points={history[w.id] ?? []} open={openId === w.id} claude={claude} onToggle={() => setOpenId(openId === w.id ? null : w.id)} />
+        ))}
+      </ul>
+
+      {bought.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted-foreground">Kjøpt ({bought.length})</summary>
+          <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-surface">
+            {bought.map((w) => (
+              <li key={w.id} className="flex items-center justify-between px-4 py-3">
+                <span>{w.title}</span>
+                <span className="tabular-nums text-muted-foreground">{w.last_price !== null ? kr(w.last_price) : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; points: PricePoint[]; open: boolean; claude: boolean; onToggle: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [manual, setManual] = useState({ price: "", store: "" });
+  const [busy, start] = useTransition();
+  const run = (fn: () => Promise<Result>) =>
+    start(async () => {
+      const res = await fn();
+      setMessage(res.ok ? (res.message ? { ok: true, text: res.message } : null) : { ok: false, text: res.error });
+    });
+  const link = w.last_price_url ?? w.url;
+  const underTarget = w.target_price !== null && w.last_price !== null && w.last_price <= w.target_price;
+
+  return (
+    <li className="rounded-lg border border-border bg-surface">
+      <button className="flex w-full items-start gap-3 p-4 text-left" onClick={onToggle}>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{w.title}</span>
+          <span className="block text-xs text-muted-foreground">
+            {w.last_checked_at ? `Sjekket ${ago(w.last_checked_at)}` : "Ikke sjekket ennå"} · {FREQ[w.check_frequency]}
+          </span>
+        </span>
+        <span className="text-right">
+          <span className="block tabular-nums">{w.last_price !== null ? kr(w.last_price) : "–"}</span>
+          {underTarget ? (
+            <span className="flex items-center gap-1 text-xs text-success">
+              <TrendingDown className="size-3.5" /> Under målet
+            </span>
+          ) : (
+            w.target_price !== null && <span className="block text-xs text-muted-foreground">mål {kr(w.target_price)}</span>
+          )}
+        </span>
+      </button>
+
+      {open && (
+        <div className="border-t border-border p-4 text-sm">
+          {editing ? (
+            <WishForm id={w.id} initial={w} claude={claude} onDone={() => setEditing(false)} />
+          ) : (
+            <>
+              {w.last_price !== null && (
+                <p>
+                  Nå {kr(w.last_price)}
+                  {w.last_store ? ` hos ${w.last_store}` : ""}
+                  {w.lowest_price !== null && w.lowest_price < w.last_price ? ` · lavest ${kr(w.lowest_price)}` : ""}
+                </p>
+              )}
+              {w.check_error && <p className="mt-1 text-muted-foreground">Sist: {w.check_error}</p>}
+              {w.notes && <p className="mt-1 text-muted-foreground">{w.notes}</p>}
+              <PriceChart points={points} target={w.target_price} title={w.title} />
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => checkPriceNow(w.id))}>
+                  <RefreshCw className={busy ? "animate-spin" : ""} /> {busy ? "Sjekker …" : "Sjekk pris nå"}
+                </Button>
+                {link && (
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4"
+                  >
+                    <ExternalLink className="size-4" /> Til butikken
+                  </a>
+                )}
+              </div>
+              {message && <p className={`mt-2 ${message.ok ? "text-muted-foreground" : "text-danger"}`}>{message.text}</p>}
+
+              <form
+                className="mt-4 flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  run(async () => {
+                    const res = await addManualPrice(w.id, Number(manual.price.replace(/\s/g, "").replace(",", ".")), manual.store);
+                    if (res.ok) setManual({ price: "", store: "" });
+                    return res;
+                  });
+                }}
+              >
+                <Input className="h-10" inputMode="decimal" placeholder="Pris du så" value={manual.price} onChange={(e) => setManual({ ...manual, price: e.target.value })} />
+                <Input className="h-10" placeholder="Butikk" value={manual.store} onChange={(e) => setManual({ ...manual, store: e.target.value })} />
+                <Button size="sm" variant="outline" disabled={busy || !manual.price}>
+                  Lagre
+                </Button>
+              </form>
+
+              <div className="mt-4 flex gap-4 text-sm">
+                <button className="underline" onClick={() => setEditing(true)}>
+                  Endre
+                </button>
+                <button className="underline" onClick={() => run(() => setWishStatus(w.id, "bought"))}>
+                  Kjøpt
+                </button>
+                <button className="text-danger underline" onClick={() => run(() => deleteWish(w.id))}>
+                  Slett
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; initial?: Wish; claude: boolean; onDone: () => void }) {
+  const [v, setV] = useState({
+    title: initial?.title ?? "",
+    url: initial?.url ?? "",
+    notes: initial?.notes ?? "",
+    target: initial?.target_price !== null && initial?.target_price !== undefined ? String(initial.target_price) : "",
+    check_frequency: (initial?.check_frequency ?? "weekly") as WishInput["check_frequency"],
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+
+  return (
+    <form
+      className="space-y-3 rounded-lg border border-border bg-surface p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const res = await saveWish(id, {
+            title: v.title,
+            url: v.url || null,
+            notes: v.notes || null,
+            target_price: v.target ? Number(v.target.replace(/\s/g, "").replace(",", ".")) : null,
+            check_frequency: v.check_frequency,
+          });
+          if (!res.ok) return setError(res.error);
+          // Find a first price right away for new wishes.
+          if (!id && res.id && v.check_frequency !== "never") await checkPriceNow(res.id);
+          onDone();
+        });
+      }}
+    >
+      <Input placeholder="Hva, f.eks. «Thule Urban Glide 3»" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} required />
+      <Input
+        placeholder="Lenke til produktet (valgfritt)"
+        inputMode="url"
+        value={v.url}
+        onChange={(e) => setV({ ...v, url: e.target.value })}
+      />
+      <Input placeholder="Detaljer: farge, størrelse … (valgfritt)" value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} />
+      <div className="flex gap-2">
+        <Input
+          aria-label="Målpris i kroner"
+          inputMode="numeric"
+          placeholder="Si fra under (kr)"
+          value={v.target}
+          onChange={(e) => setV({ ...v, target: e.target.value })}
+        />
+        <select
+          aria-label="Hvor ofte prisen sjekkes"
+          className="h-12 rounded-md border border-border bg-surface px-3"
+          value={v.check_frequency}
+          onChange={(e) => setV({ ...v, check_frequency: e.target.value as WishInput["check_frequency"] })}
+        >
+          <option value="daily">Sjekk hver dag</option>
+          <option value="weekly">Sjekk hver uke</option>
+          <option value="never">Ikke sjekk</option>
+        </select>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {claude
+          ? "Med lenke leser appen prisen rett fra siden. Uten lenke, eller hvis siden ikke viser prisen, søker Claude i norske nettbutikker."
+          : "Appen leser prisen fra lenken. Når Claude er slått på, kan den også søke i norske nettbutikker."}
+      </p>
+      {error && <p className="text-sm text-danger">{error}</p>}
+      <div className="flex gap-2">
+        <Button className="flex-1" disabled={busy}>
+          {busy ? (id ? "Lagrer …" : "Lagrer og finner pris …") : "Lagre"}
+        </Button>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Avbryt
+        </Button>
+      </div>
+    </form>
+  );
+}
