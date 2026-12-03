@@ -51,15 +51,12 @@ grant select, insert, update, delete on public.wishes, public.price_observations
 grant all on public.wishes, public.price_observations to service_role;
 
 -- Daily price check at 06:15 Oslo winter time (05:15 UTC). The app decides which wishes are due.
--- Saturday morning menu proposal (06:50 UTC), made by the app itself when Claude is switched on.
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron')
      and exists (select 1 from pg_extension where extname = 'pg_net') then
     perform cron.unschedule(jobid) from cron.job where jobname = 'price-check';
     perform cron.schedule('price-check', '15 5 * * *', $job$select public.ping_app('/api/cron/priser')$job$);
-    perform cron.unschedule(jobid) from cron.job where jobname = 'weekly-menu';
-    perform cron.schedule('weekly-menu', '50 6 * * 6', $job$select public.ping_app('/api/cron/ukesmeny')$job$);
   end if;
 end;
 $$;
