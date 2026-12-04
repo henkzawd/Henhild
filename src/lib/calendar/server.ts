@@ -4,7 +4,7 @@ import { addDays, formatDay } from "@/lib/dates";
 import { eventsFromIcs, isOnDay, type CalEvent } from "./parse";
 import { decryptUrl, encryptUrl, isEncrypted } from "./secret";
 
-/** localId is set for plans told to the app itself (not from a connected calendar). */
+/** owner is the calendar's name, or the person for plans told to the app itself (those have localId). */
 export type HouseholdEvent = CalEvent & { owner: string; calendar: string; localId?: string };
 
 // Short-lived cache per server instance, so opening the app twice doesn't fetch every calendar twice.
@@ -31,11 +31,13 @@ async function fetchIcs(url: string): Promise<string> {
 export async function householdEvents(admin: SupabaseClient, householdId: string, fromDay: string, toDay: string) {
   const { data: feeds } = await admin
     .from("calendar_feeds")
-    .select("id, name, url, last_error, owner:profiles(display_name)")
+    .select("id, name, url, last_error")
     .eq("household_id", householdId);
   const results = await Promise.all(
     (feeds ?? []).map(async (feed) => {
-      const owner = ((feed.owner as unknown as { display_name: string } | null)?.display_name ?? "").split(" ")[0];
+      // Shown with each event: the calendar's own name ("Felleskalender", "Hen"), not who added it,
+      // since a shared calendar isn't about the person who connected it.
+      const owner = feed.name as string;
       try {
         let url: string;
         try {

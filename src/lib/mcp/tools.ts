@@ -504,7 +504,7 @@ export const TOOLS: Tool[] = [
   {
     name: "hent_kalender",
     description:
-      "Avtaler i familiens kalendere (begge voksne) for en periode. Bruk dette før ukesmenyen lages, for å se kvelder der en voksen er borte.",
+      "Avtaler i familiens kalendere for en periode. «kalender» er kalenderens navn (f.eks. en felleskalender eller en persons egen), eller personen for planer lagt inn i appen. Bruk dette før ukesmenyen lages, for å se kvelder der en voksen er borte.",
     inputSchema: {
       type: "object",
       properties: {
@@ -523,7 +523,7 @@ export const TOOLS: Tool[] = [
         klokka: e.time,
         slutt: e.endTime,
         sted: e.location,
-        hvem: e.owner,
+        kalender: e.owner,
       }));
     },
   },
