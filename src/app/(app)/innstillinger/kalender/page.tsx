@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { CalendarFeeds } from "./calendar-feeds";
 import { FeedLinks } from "./feed-links";
-import { UnhideButton } from "./unhide-button";
+import { RemoveLocalButton, UnhideButton } from "./unhide-button";
 import { formatDay, todayInOslo } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Kalender" };
@@ -16,11 +16,14 @@ export default async function CalendarSettingsPage() {
     supabase.from("calendar_feeds").select("id, name, host, last_error").order("created_at"),
     supabase.from("ics_feeds").select("kind").is("revoked_at", null),
   ]);
-  const { data: hidden } = await supabase
-    .from("calendar_hidden_events")
-    .select("id, date, title")
-    .gte("date", todayInOslo())
-    .order("date");
+  const [{ data: hidden }, { data: local }] = await Promise.all([
+    supabase.from("calendar_hidden_events").select("id, date, title").gte("date", todayInOslo()).order("date"),
+    supabase
+      .from("calendar_local_events")
+      .select("id, date, time, title, person:profiles!calendar_local_events_person_id_fkey(display_name)")
+      .gte("date", todayInOslo())
+      .order("date"),
+  ]);
   const feeds = (data ?? []).map((f) => ({
     id: f.id as string,
     name: f.name as string,
@@ -87,6 +90,26 @@ export default async function CalendarSettingsPage() {
           Outlook: Innstillinger → Kalender → Delte kalendere → «Publiser en kalender», og kopier ICS-lenken. Menyvalgene kan
           hete litt annerledes. Nye avtaler dukker opp i appen innen ca. en halvtime (Google kan bruke litt lenger tid).
         </p>
+        {(local ?? []).length > 0 && (
+          <section>
+            <h2 className="text-lg font-medium">Planer lagt inn i appen</h2>
+            <p className="mb-2 text-muted-foreground">Fra tekstboksen, f.eks. «jeg er på julebord fredag». Brukes når middager planlegges.</p>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+              {(local ?? []).map((e) => (
+                <li key={e.id as string} className="flex items-center justify-between gap-3 px-4 py-2">
+                  <span>
+                    {formatDay(e.date as string, { weekday: "short", day: "numeric", month: "short" })}
+                    {e.time ? ` ${e.time}` : ""}: {e.title as string}
+                    {(e.person as unknown as { display_name: string } | null)?.display_name
+                      ? ` (${(e.person as unknown as { display_name: string }).display_name.split(" ")[0]})`
+                      : ""}
+                  </span>
+                  <RemoveLocalButton id={e.id as string} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {(hidden ?? []).length > 0 && (
           <section>
             <h2 className="text-lg font-medium">Skjulte avtaler</h2>

@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarPlus, TriangleAlert, Trash2 } from "lucide-react";
+import { CalendarPlus, Pencil, TriangleAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { addCalendar, removeCalendar } from "./actions";
+import { addCalendar, removeCalendar, renameCalendar } from "./actions";
 
 type Feed = { id: string; name: string; host: string; error: string | null };
 
@@ -13,6 +13,7 @@ export function CalendarFeeds({ feeds }: { feeds: Feed[] }) {
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
+  const [editing, setEditing] = useState<string | null>(null);
 
   return (
     <div className="space-y-4">
@@ -21,7 +22,29 @@ export function CalendarFeeds({ feeds }: { feeds: Feed[] }) {
           {feeds.map((f) => (
             <li key={f.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <p className="font-medium">{f.name}</p>
+                {editing === f.id ? (
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const value = new FormData(e.currentTarget).get("name") as string;
+                      start(async () => {
+                        const res = await renameCalendar(f.id, value);
+                        if (res.ok) setEditing(null);
+                        else setResult({ ok: false, text: res.error });
+                      });
+                    }}
+                  >
+                    <Input name="name" defaultValue={f.name} autoFocus className="h-10" aria-label="Nytt navn" />
+                    <Button size="sm" disabled={busy}>
+                      Lagre
+                    </Button>
+                  </form>
+                ) : (
+                  <button type="button" className="flex items-center gap-1.5 text-left font-medium" onClick={() => setEditing(f.id)}>
+                    {f.name} <Pencil className="size-3.5 text-muted-foreground" aria-label="Endre navn" />
+                  </button>
+                )}
                 <p className="truncate text-xs text-muted-foreground">{f.host}</p>
                 {f.error && (
                   <p className="mt-1 flex items-center gap-1 text-xs text-danger">

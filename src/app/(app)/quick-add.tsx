@@ -5,7 +5,7 @@ import { ArrowUp, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FollowUp } from "@/lib/ai/quick";
-import { quickAddAnything, type QuickResult } from "./quick-actions";
+import { quickAddAnything, undoQuickAdd, type QuickResult } from "./quick-actions";
 
 type Question = { sporsmal: string; alternativer: string[] };
 
@@ -13,6 +13,8 @@ type Question = { sporsmal: string; alternativer: string[] };
 export function QuickAdd({ claude }: { claude: boolean }) {
   const [text, setText] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [undoId, setUndoId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<{ text: string; list: Question[] } | null>(null);
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
   const [busy, start] = useTransition();
@@ -23,7 +25,9 @@ export function QuickAdd({ claude }: { claude: boolean }) {
       return;
     }
     setQuestions(null);
-    setMessage(res.ok ? { ok: true, text: res.message } : { ok: false, text: res.error });
+    setMessage(res.ok ? (res.message ? { ok: true, text: res.message } : null) : { ok: false, text: res.error });
+    setAnswer(res.ok ? (res.answer ?? null) : null);
+    setUndoId(res.ok ? (res.undoId ?? null) : null);
     setFollowUp(res.ok ? (res.followUp ?? null) : null);
     if (res.ok) setText("");
   };
@@ -37,13 +41,15 @@ export function QuickAdd({ claude }: { claude: boolean }) {
           if (!text.trim()) return;
           const value = text;
           setMessage(null);
+          setAnswer(null);
+          setUndoId(null);
           start(async () => handle(value, await quickAddAnything(value)));
         }}
       >
         <Plus className="size-5 shrink-0 text-muted-foreground" />
         <input
           className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-          placeholder={claude ? "Melk, fjern middag fredag, minn meg på å ringe forsikringen" : "Legg til varer: melk, egg, 2 avokado"}
+          placeholder={claude ? "Melk, fjern middag fredag, hva mangler til tacoen?" : "Legg til varer: melk, egg, 2 avokado"}
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="send"
@@ -58,7 +64,30 @@ export function QuickAdd({ claude }: { claude: boolean }) {
         </button>
       </form>
       {busy && !questions && !followUp && <p className="mt-2 px-4 text-sm text-muted-foreground">Claude sorterer …</p>}
-      {message && <p className={`mt-2 px-4 text-sm ${message.ok ? "text-muted-foreground" : "text-danger"}`}>{message.text}</p>}
+      {answer && <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface p-3 text-sm">{answer}</p>}
+      {message && (
+        <div className="mt-2 flex items-start gap-3 px-4 text-sm">
+          <p className={`flex-1 ${message.ok ? "text-muted-foreground" : "text-danger"}`}>{message.text}</p>
+          {undoId && (
+            <button
+              type="button"
+              disabled={busy}
+              className="shrink-0 font-medium underline disabled:opacity-50"
+              onClick={() =>
+                start(async () => {
+                  const res = await undoQuickAdd(undoId);
+                  setUndoId(null);
+                  setFollowUp(null);
+                  setAnswer(null);
+                  setMessage(res.ok ? { ok: true, text: "Angret. Alt er som før." } : { ok: false, text: res.error });
+                })
+              }
+            >
+              Angre
+            </button>
+          )}
+        </div>
+      )}
       {questions && (
         <QuestionDialog
           key={questions.text}

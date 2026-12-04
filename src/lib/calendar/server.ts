@@ -4,7 +4,8 @@ import { addDays, formatDay } from "@/lib/dates";
 import { eventsFromIcs, isOnDay, type CalEvent } from "./parse";
 import { decryptUrl, encryptUrl, isEncrypted } from "./secret";
 
-export type HouseholdEvent = CalEvent & { owner: string; calendar: string };
+/** localId is set for plans told to the app itself (not from a connected calendar). */
+export type HouseholdEvent = CalEvent & { owner: string; calendar: string; localId?: string };
 
 // Short-lived cache per server instance, so opening the app twice doesn't fetch every calendar twice.
 const cache = new Map<string, { at: number; text: string }>();
@@ -54,6 +55,25 @@ export async function householdEvents(admin: SupabaseClient, householdId: string
       }
     }),
   );
+  const { data: local } = await admin
+    .from("calendar_local_events")
+    .select("id, date, end_date, time, title, person:profiles!calendar_local_events_person_id_fkey(display_name)")
+    .eq("household_id", householdId)
+    .gte("date", addDays(fromDay, -30))
+    .lte("date", toDay);
+  const localEvents: HouseholdEvent[] = (local ?? [])
+    .map((e) => ({
+      title: e.title as string,
+      startDate: e.date as string,
+      endDate: (e.end_date as string | null) ?? (e.date as string),
+      time: (e.time as string | null) ?? null,
+      endTime: null,
+      location: null,
+      owner: ((e.person as unknown as { display_name: string } | null)?.display_name ?? "").split(" ")[0],
+      calendar: "Appen",
+      localId: e.id as string,
+    }))
+    .filter((e) => e.endDate >= fromDay);
   const { data: hidden } = await admin
     .from("calendar_hidden_events")
     .select("date, title")
@@ -62,8 +82,7 @@ export async function householdEvents(admin: SupabaseClient, householdId: string
     .lte("date", toDay);
   const isHidden = (e: CalEvent) =>
     (hidden ?? []).some((h) => (h.title as string).toLowerCase() === e.title.toLowerCase() && isOnDay(e, h.date as string));
-  return results
-    .flat()
+  return [...results.flat(), ...localEvents]
     .filter((e) => !isHidden(e))
     .sort((a, b) => (a.startDate + (a.time ?? "")).localeCompare(b.startDate + (b.time ?? "")));
 }

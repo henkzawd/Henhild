@@ -9,9 +9,10 @@ import { AiUnavailable } from "@/lib/ai/run";
 import { quickAdd, type FollowUp, type QuickAnswer, type QuickQuestion } from "@/lib/ai/quick";
 import { QUICK_ORDER_COLUMNS, scaleLines, type QuickOrder } from "@/lib/shopping/quick-orders";
 import { callTool } from "@/lib/mcp/tools";
+import { undoQuick } from "@/lib/quick/undo";
 
 export type QuickResult =
-  | { ok: true; message: string; followUp?: FollowUp | null }
+  | { ok: true; message: string; followUp?: FollowUp | null; answer?: string | null; undoId?: string | null }
   | { ok: false; error: string }
   | { ok: "ask"; questions: QuickQuestion[] };
 
@@ -25,6 +26,8 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
 
   let done: string[];
   let followUp: FollowUp | null = null;
+  let answer: string | null = null;
+  let undoId: string | null = null;
   try {
     if (!hasAnthropicKey()) throw new AiUnavailable("");
     const res = await quickAdd(
@@ -36,6 +39,8 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
     if (res.questions) return { ok: "ask", questions: res.questions };
     done = res.done;
     followUp = res.followUp;
+    answer = res.answer;
+    undoId = res.undoId;
   } catch (err) {
     if (!(err instanceof AiUnavailable) && !(err instanceof Anthropic.APIError)) throw err;
     if (err instanceof AiUnavailable && err.message) return { ok: false, error: err.message };
@@ -57,7 +62,15 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
     done = [`la ${items.length} ${items.length === 1 ? "vare" : "varer"} på handlelisten`];
   }
   revalidatePath("/", "layout");
-  if (!done.length) return { ok: false, error: "Fant ingenting å gjøre. Prøv å skrive det litt annerledes." };
-  const sentence = done.length > 1 ? `${done.slice(0, -1).join(", ")} og ${done[done.length - 1]}` : done[0];
-  return { ok: true, message: `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`, followUp };
+  if (!done.length && !answer) return { ok: false, error: "Fant ingenting å gjøre. Prøv å skrive det litt annerledes." };
+  const sentence = done.length > 1 ? `${done.slice(0, -1).join(", ")} og ${done[done.length - 1]}` : (done[0] ?? "");
+  return { ok: true, message: sentence ? `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.` : "", followUp, answer, undoId };
+}
+
+/** "Angre" right after the box changed something. */
+export async function undoQuickAdd(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const profile = await requireProfile();
+  const res = await undoQuick(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, id);
+  if (res.ok) revalidatePath("/", "layout");
+  return res;
 }

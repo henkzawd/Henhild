@@ -6,7 +6,19 @@ import { formatDay, todayInOslo } from "@/lib/dates";
 import { osloParts } from "@/lib/tasks/recurrence";
 import { callTool } from "@/lib/mcp/tools";
 import { QUICK_ORDER_COLUMNS, type QuickOrder } from "@/lib/shopping/quick-orders";
-import { changeContext, describeContext, hideEvent, moveTask, removeDinner, removeItems, removeTasks, swapDinner } from "@/lib/quick/changes";
+import {
+  addLocalEvent,
+  changeContext,
+  describeContext,
+  hideEvent,
+  moveTask,
+  questionFacts,
+  removeDinner,
+  removeItems,
+  removeTasks,
+  swapDinner,
+} from "@/lib/quick/changes";
+import { saveUndo, takeSnapshot } from "@/lib/quick/undo";
 import { AI_MODEL_LIGHT } from "./config";
 import { AiUnavailable, aiSession } from "./run";
 
@@ -46,6 +58,16 @@ const Schema = z.object({
   fjern_oppgaver: z.array(z.string()).describe("id-er på oppgaver som skal slettes"),
   flytt_oppgaver: z.array(z.object({ id: z.string(), forfall: z.string().describe("«ÅÅÅÅ-MM-DD TT:MM»") })),
   fjern_avtaler: z.array(z.object({ dato: z.string(), tittel: z.string().describe("Nøyaktig tittel fra kalenderen") })),
+  nye_avtaler: z.array(
+    z.object({
+      dato: z.string(),
+      til_dato: z.string().nullable().describe("Siste dag for planer over flere dager, ellers null"),
+      tid: z.string().nullable().describe("«TT:MM» eller null"),
+      tittel: z.string().describe("Kort, f.eks. «Julebord», «Henrik på tur»"),
+      hvem: z.string().nullable().describe("Fornavn på den det gjelder, eller null for den som skriver"),
+    }),
+  ).describe("Planer de forteller om, f.eks. «jeg er på julebord fredag»"),
+  svar: z.string().nullable().describe("Svar når de spør om noe, kort og konkret, ut fra oversikten. Ellers null."),
   sporsmal: z.array(
     z.object({
       sporsmal: z.string().describe("Kort, f.eks. «Hvor mange porsjoner?»"),
@@ -68,9 +90,11 @@ export async function quickAdd(
   ctx: { householdId: string; userId: string; firstName: string },
   text: string,
   answers: QuickAnswer[] = [],
-): Promise<{ done: string[]; followUp: FollowUp | null; questions?: undefined } | { questions: QuickQuestion[]; done?: undefined }> {
+): Promise<
+  { done: string[]; followUp: FollowUp | null; answer: string | null; undoId: string | null; questions?: undefined } | { questions: QuickQuestion[]; done?: undefined }
+> {
   const { client, record } = await aiSession(admin, { householdId: ctx.householdId, userId: ctx.userId, feature: "quick" });
-  const { data: people } = await admin.from("profiles").select("display_name").eq("household_id", ctx.householdId);
+  const { data: people } = await admin.from("profiles").select("id, display_name").eq("household_id", ctx.householdId);
   const names = (people ?? []).map((p) => (p.display_name as string).split(" ")[0]);
   const { data: saved } = await admin.from("quick_orders").select(QUICK_ORDER_COLUMNS).eq("household_id", ctx.householdId).order("name");
   const orders = (saved ?? []) as QuickOrder[];
@@ -78,10 +102,11 @@ export async function quickAdd(
   const today = todayInOslo();
   const changeCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
   const facts = await changeContext(changeCtx, today);
+  const extra = await questionFacts(changeCtx, facts, today);
 
   const response = await client.messages.parse({
     model: AI_MODEL_LIGHT,
-    max_tokens: 6000,
+    max_tokens: 8000,
     system: `Du gjør om det en forelder skriver i en familieapp (Oslo) til handlinger: legge til, fjerne og bytte varer, oppgaver, ønsker, middager og kalenderavtaler.
 I dag er ${formatDay(today, { weekday: "long" })} ${today}, klokka ${String(now.hour).padStart(2, "0")}:${String(now.minute).padStart(2, "0")}.
 Den som skriver heter ${ctx.firstName}. Familien: ${names.join(", ")} og et lite barn.
@@ -103,10 +128,16 @@ De kan også fjerne og bytte ting. Bruk id-er og datoer fra oversikten under, og
 - «fjern julebord fredag», «D&D er avlyst» → fjern_avtaler med nøyaktig dato og tittel. Appen skjuler den bare i appen; selve kalenderen endres ikke.
 - «bytt» om en avtale (f.eks. «julebordet er flyttet til lørdag») kan ikke gjøres her: fjern den gamle, og nevn ikke noe mer.
 
+Planer de forteller om («jeg er på julebord fredag», «Kari er bortreist til søndag») → nye_avtaler. De lagres bare i appen og brukes når middager planlegges.
+
+Spør de om noe («hva er til middag i morgen?», «hva mangler til tacoen?», «hvor mye har vi brukt på mat?»), svar i «svar» ut fra oversikten.
+Hva de har hjemme vet du ikke; si heller hva som står på handlelisten og hva oppskriften trenger. Ikke gjør endringer når de bare spør.
+
 Still spørsmål bare når det er gunstig: når svaret tydelig endrer resultatet og ikke kan antas, f.eks. antall porsjoner for noe nytt, hva som skal i en ny rett med flere vanlige varianter, eller hvilken av to like ting som skal fjernes. Høyst 3 spørsmål. Spør aldri om noe som er lagret eller nevnt.
 
 Oversikt nå:
-${describeContext(facts, today)}`,
+${describeContext(facts, today)}
+${extra}`,
     messages: [
       {
         role: "user",
@@ -122,6 +153,10 @@ ${describeContext(facts, today)}`,
   if (response.stop_reason === "refusal" || !out) throw new AiUnavailable("Claude forsto ikke helt. Prøv å skrive det litt annerledes.");
 
   if (out.sporsmal.length && !answers.length) return { questions: out.sporsmal.slice(0, 3) };
+
+  // A copy of how things are now, so the change can be undone. Not needed when they only asked something.
+  const changes = Object.entries(out).some(([k, v]) => k !== "svar" && k !== "sporsmal" && Array.isArray(v) && v.length > 0);
+  const snapshot = changes ? await takeSnapshot(admin, ctx.householdId, today) : null;
 
   const toolCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
   const done: string[] = [];
@@ -213,7 +248,28 @@ ${describeContext(facts, today)}`,
       if (!error) done.push(`${existing ? "oppdaterte" : "lagret"} «${row.name}» som fast bestilling`);
     }
   }
-  return { done, followUp };
+  const firsts = (people ?? []).map((p) => ({ id: p.id as string, first: (p.display_name as string).split(" ")[0] }));
+  for (const e of out.nye_avtaler) {
+    const res = await addLocalEvent(changeCtx, facts, e, firsts, ctx.firstName);
+    if (!res) continue;
+    done.push(`noterte «${res.title}» ${weekday(e.dato)}${res.person && res.person !== ctx.firstName ? ` for ${res.person}` : ""}`);
+    if (res.dinner && !followUp) {
+      followUp = {
+        sporsmal: `${capitalize(weekday(e.dato))} er det ${res.dinner.title} til middag. Skal middagen endres når ${res.person && res.person !== ctx.firstName ? res.person : "du"} er borte?`,
+        valg: [
+          {
+            label: "Enkel middag for 1 voksen og barnet",
+            tekst: `Bytt middagen ${weekday(e.dato)} ${e.dato} til en enkel middag for 1 voksen og 1 barn (f.eks. fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester)`,
+          },
+          { label: "Samme rett, bare mindre", tekst: `Middagen ${e.dato} skal være for 1 voksen og 1 barn, samme rett` },
+          { label: "Behold som den er", tekst: null },
+        ],
+      };
+    }
+  }
+
+  const undoId = snapshot && done.length ? await saveUndo(admin, ctx, snapshot, done.join(", ")) : null;
+  return { done, followUp, answer: out.svar?.trim() || null, undoId };
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

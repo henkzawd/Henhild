@@ -69,3 +69,23 @@ export async function unhideEvent(id: string) {
   revalidatePath("/innstillinger/kalender");
   revalidatePath("/");
 }
+
+export async function renameCalendar(id: string, name: string): Promise<CalendarResult> {
+  await requireProfile();
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return { ok: false, error: "Skriv et navn." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("calendar_feeds").update({ name: clean }).eq("id", id);
+  if (error) return { ok: false, error: "Kunne ikke endre navnet." };
+  revalidatePath("/innstillinger/kalender");
+  revalidatePath("/");
+  return { ok: true, message: "Navnet er endret." };
+}
+
+export async function removeLocalEvent(id: string) {
+  await requireProfile();
+  const supabase = await createClient();
+  await supabase.from("calendar_local_events").delete().eq("id", id);
+  revalidatePath("/innstillinger/kalender");
+  revalidatePath("/");
+}
