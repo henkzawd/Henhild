@@ -41,3 +41,15 @@ export function itemKey(name: string, unit?: string | null) {
 export function odaSearchUrl(name: string) {
   return `https://oda.com/no/search/products/?q=${encodeURIComponent(name)}`;
 }
+
+/**
+ * Whether the text is a message rather than a list of items, e.g. "Trenger grønn smoothie til helgen. Spinat, eple,
+ * stor mengde". Such text is sent to Claude instead of being split at every comma.
+ */
+export function looksLikeSentence(text: string) {
+  const t = text.trim();
+  if (/^(trenger|vi|jeg|lag|lage|minn|husk|fjern|slett|bytt|flytt|hva|hvor|hvilke|kan|skal|til|må|legg)\b/i.test(t)) return true;
+  // A full stop, question mark or colon in the middle ("… til helgen. Spinat"), not a decimal ("1.5 l").
+  if (/[a-zæøå][.!?:]\s+\S/i.test(t)) return true;
+  return t.split(/,|;|\n|\s+og\s+/i).some((part) => part.trim().split(/\s+/).length > 4);
+}

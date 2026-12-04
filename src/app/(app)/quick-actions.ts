@@ -6,7 +6,7 @@ import { requireProfile } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
-import { quickAdd, type FollowUp, type QuickAnswer, type QuickQuestion } from "@/lib/ai/quick";
+import { quickAdd, type FollowUp, type QuickAnswer, type QuickQuestion, type SaveOrder } from "@/lib/ai/quick";
 import { QUICK_ORDER_COLUMNS, scaleLines, type QuickOrder } from "@/lib/shopping/quick-orders";
 import { callTool } from "@/lib/mcp/tools";
 import { undoQuick } from "@/lib/quick/undo";
@@ -73,4 +73,44 @@ export async function undoQuickAdd(id: string): Promise<{ ok: true } | { ok: fal
   const res = await undoQuick(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, id);
   if (res.ok) revalidatePath("/", "layout");
   return res;
+}
+
+/** "Ja, lagre" after Claude made something new, e.g. a green smoothie: kept as a fast order. */
+export async function saveSuggestedOrder(order: SaveOrder): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+  const profile = await requireProfile();
+  const name = order.navn.trim().slice(0, 80);
+  const ingredients = order.ingredienser.map((i) => i.trim()).filter(Boolean).slice(0, 40);
+  if (!name || !ingredients.length) return { ok: false, error: "Mangler navn eller varer." };
+  const admin = createAdminClient();
+  const row = { name, servings: order.porsjoner > 0 ? order.porsjoner : 1, ingredients };
+  const { data: existing } = await admin
+    .from("quick_orders")
+    .select("id")
+    .eq("household_id", profile.household_id)
+    .ilike("name", name.replace(/[%_\\]/g, "\\$&"))
+    .maybeSingle();
+  const { error } = existing
+    ? await admin.from("quick_orders").update(row).eq("id", existing.id)
+    : await admin.from("quick_orders").insert({ ...row, household_id: profile.household_id, created_by: profile.id });
+  if (error) return { ok: false, error: "Kunne ikke lagre." };
+  revalidatePath("/handleliste", "layout");
+  return { ok: true, message: `«${name}» er lagret som fast bestilling.` };
+}
+
+/** The shopping list's own field: a fast order typed by name ("grønn smoothie", "2 grønn smoothie"). */
+export async function addFastOrderByName(text: string): Promise<{ ok: true; message: string } | { ok: false }> {
+  const profile = await requireProfile();
+  const admin = createAdminClient();
+  const m = text.trim().match(/^(\d+)?\s*(?:porsjon(?:er)?\s+)?(.+)$/i);
+  if (!m) return { ok: false };
+  const { data } = await admin.from("quick_orders").select(QUICK_ORDER_COLUMNS).eq("household_id", profile.household_id);
+  const order = ((data ?? []) as QuickOrder[]).find((o) => o.name.toLowerCase() === m[2].trim().toLowerCase());
+  if (!order) return { ok: false };
+  const portions = m[1] ? Number(m[1]) : Number(order.servings);
+  const res = await callTool({ admin, householdId: profile.household_id, userId: profile.id }, "legg_til_varer", {
+    varer: scaleLines(order.ingredients, portions / Number(order.servings)),
+  });
+  if (res.isError) return { ok: false };
+  revalidatePath("/", "layout");
+  return { ok: true, message: `La ingrediensene til ${order.name.toLowerCase()} (${portions} ${portions === 1 ? "porsjon" : "porsjoner"}).` };
 }

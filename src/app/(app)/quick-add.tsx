@@ -6,17 +6,103 @@ import { Button } from "@/components/ui/button";
 import { QuestionDialog, type Question } from "@/components/question-dialog";
 import { useDictation } from "@/components/use-dictation";
 import type { FollowUp } from "@/lib/ai/quick";
-import { quickAddAnything, undoQuickAdd, type QuickResult } from "./quick-actions";
+import { quickAddAnything, saveSuggestedOrder, undoQuickAdd, type QuickResult } from "./quick-actions";
+
+/**
+ * Sends text to Claude and shows what happened: the result with «Angre», Claude's questions, and follow-ups
+ * such as "Lagre som fast bestilling?". Used by the box on I dag and by the shopping list's field.
+ */
+export function useQuickAdd() {
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const [questions, setQuestions] = useState<{ text: string; list: Question[]; onOk?: () => void } | null>(null);
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
+  const [busy, start] = useTransition();
+
+  const handle = (value: string, res: QuickResult, onOk?: () => void) => {
+    if (res.ok === "ask") {
+      setQuestions({ text: value, list: res.questions, onOk });
+      return;
+    }
+    setQuestions(null);
+    setMessage(res.ok ? (res.message ? { ok: true, text: res.message } : null) : { ok: false, text: res.error });
+    setAnswer(res.ok ? (res.answer ?? null) : null);
+    setUndoId(res.ok ? (res.undoId ?? null) : null);
+    setFollowUp(res.ok ? (res.followUp ?? null) : null);
+    if (res.ok) onOk?.();
+  };
+
+  const send = (value: string, onOk?: () => void) => {
+    setMessage(null);
+    setAnswer(null);
+    setUndoId(null);
+    start(async () => handle(value, await quickAddAnything(value), onOk));
+  };
+
+  const choose = (valg: FollowUp["valg"][number]) => {
+    const save = valg.lagre;
+    if (save) {
+      setFollowUp(null);
+      start(async () => {
+        const res = await saveSuggestedOrder(save);
+        setMessage(res.ok ? { ok: true, text: res.message } : { ok: false, text: res.error });
+      });
+    } else if (valg.tekst) {
+      const tekst = valg.tekst;
+      start(async () => handle(tekst, await quickAddAnything(tekst)));
+    } else setFollowUp(null);
+  };
+
+  const status = (
+    <>
+      {busy && !questions && !followUp && <p className="mt-2 px-4 text-sm text-muted-foreground">Claude sorterer …</p>}
+      {answer && <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface p-3 text-sm">{answer}</p>}
+      {message && (
+        <div className="mt-2 flex items-start gap-3 px-4 text-sm">
+          <p className={`flex-1 ${message.ok ? "text-muted-foreground" : "text-danger"}`}>{message.text}</p>
+          {undoId && (
+            <button
+              type="button"
+              disabled={busy}
+              className="shrink-0 font-medium underline disabled:opacity-50"
+              onClick={() =>
+                start(async () => {
+                  const res = await undoQuickAdd(undoId);
+                  setUndoId(null);
+                  setFollowUp(null);
+                  setAnswer(null);
+                  setMessage(res.ok ? { ok: true, text: "Angret. Alt er som før." } : { ok: false, text: res.error });
+                })
+              }
+            >
+              Angre
+            </button>
+          )}
+        </div>
+      )}
+      {questions && (
+        <QuestionDialog
+          key={questions.text}
+          text={questions.text}
+          questions={questions.list}
+          busy={busy}
+          onClose={() => setQuestions(null)}
+          onAnswer={(answers) => start(async () => handle(questions.text, await quickAddAnything(questions.text, answers), questions.onOk))}
+        />
+      )}
+      {followUp && <FollowUpDialog followUp={followUp} busy={busy} onChoose={choose} />}
+    </>
+  );
+
+  return { send, busy, status, show: (text: string, ok = true) => setMessage({ ok, text }) };
+}
 
 /** One field for everything: "melk og bleier, smoothie til Ola, og minn meg på å ringe forsikringen torsdag". */
 export function QuickAdd({ claude }: { claude: boolean }) {
   const [text, setText] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [answer, setAnswer] = useState<string | null>(null);
-  const [undoId, setUndoId] = useState<string | null>(null);
-  const [questions, setQuestions] = useState<{ text: string; list: Question[] } | null>(null);
-  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
-  const [busy, start] = useTransition();
+  const quick = useQuickAdd();
+  const busy = quick.busy;
   const dictation = useDictation(setText);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -31,24 +117,7 @@ export function QuickAdd({ claude }: { claude: boolean }) {
   const submit = () => {
     if (!text.trim() || busy) return;
     dictation.stop();
-    const value = text;
-    setMessage(null);
-    setAnswer(null);
-    setUndoId(null);
-    start(async () => handle(value, await quickAddAnything(value)));
-  };
-
-  const handle = (value: string, res: QuickResult) => {
-    if (res.ok === "ask") {
-      setQuestions({ text: value, list: res.questions });
-      return;
-    }
-    setQuestions(null);
-    setMessage(res.ok ? (res.message ? { ok: true, text: res.message } : null) : { ok: false, text: res.error });
-    setAnswer(res.ok ? (res.answer ?? null) : null);
-    setUndoId(res.ok ? (res.undoId ?? null) : null);
-    setFollowUp(res.ok ? (res.followUp ?? null) : null);
-    if (res.ok) setText("");
+    quick.send(text, () => setText(""));
   };
 
   return (
@@ -107,68 +176,27 @@ export function QuickAdd({ claude }: { claude: boolean }) {
         </p>
       )}
       {dictation.error && <p className="mt-2 px-4 text-sm text-danger">{dictation.error}</p>}
-      {busy && !questions && !followUp && <p className="mt-2 px-4 text-sm text-muted-foreground">Claude sorterer …</p>}
-      {answer && <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface p-3 text-sm">{answer}</p>}
-      {message && (
-        <div className="mt-2 flex items-start gap-3 px-4 text-sm">
-          <p className={`flex-1 ${message.ok ? "text-muted-foreground" : "text-danger"}`}>{message.text}</p>
-          {undoId && (
-            <button
-              type="button"
-              disabled={busy}
-              className="shrink-0 font-medium underline disabled:opacity-50"
-              onClick={() =>
-                start(async () => {
-                  const res = await undoQuickAdd(undoId);
-                  setUndoId(null);
-                  setFollowUp(null);
-                  setAnswer(null);
-                  setMessage(res.ok ? { ok: true, text: "Angret. Alt er som før." } : { ok: false, text: res.error });
-                })
-              }
-            >
-              Angre
-            </button>
-          )}
-        </div>
+      {dictation.listening && (
+        <p className="mt-2 px-4 text-sm text-muted-foreground">
+          Jeg lytter. Ombestemmer du deg, bare si det («nei, lørdag»). Trykk på firkanten når du er ferdig.
+        </p>
       )}
-      {questions && (
-        <QuestionDialog
-          key={questions.text}
-          text={questions.text}
-          questions={questions.list}
-          busy={busy}
-          onClose={() => setQuestions(null)}
-          onAnswer={(answers) => start(async () => handle(questions.text, await quickAddAnything(questions.text, answers)))}
-        />
-      )}
-      {followUp && (
-        <FollowUpDialog
-          followUp={followUp}
-          busy={busy}
-          onChoose={(tekst) => {
-            if (!tekst) {
-              setFollowUp(null);
-              return;
-            }
-            start(async () => handle(tekst, await quickAddAnything(tekst)));
-          }}
-        />
-      )}
+      {dictation.error && <p className="mt-2 px-4 text-sm text-danger">{dictation.error}</p>}
+      {quick.status}
     </div>
   );
 }
 
 /** A question after something was done, e.g. "Vil dere endre middagen?" when an evening event is removed. */
-function FollowUpDialog({ followUp, busy, onChoose }: { followUp: FollowUp; busy: boolean; onChoose: (tekst: string | null) => void }) {
+function FollowUpDialog({ followUp, busy, onChoose }: { followUp: FollowUp; busy: boolean; onChoose: (valg: FollowUp["valg"][number]) => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="Spørsmål">
       <div className="w-full max-w-md rounded-t-2xl bg-background p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:rounded-2xl">
         <p className="text-lg font-medium">{followUp.sporsmal}</p>
         <div className="mt-4 space-y-2">
           {followUp.valg.map((v) => (
-            <Button key={v.label} className="w-full" variant={v.tekst ? "primary" : "outline"} disabled={busy} onClick={() => onChoose(v.tekst)}>
-              {busy && v.tekst ? "Jobber …" : v.label}
+            <Button key={v.label} className="w-full" variant={v.tekst || v.lagre ? "primary" : "outline"} disabled={busy} onClick={() => onChoose(v)}>
+              {busy && (v.tekst || v.lagre) ? "Jobber …" : v.label}
             </Button>
           ))}
         </div>

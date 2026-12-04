@@ -22,7 +22,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { formatQuantity } from "@/lib/recipes/servings";
 import { categorize } from "@/lib/shopping/categorize";
-import { itemKey, odaSearchUrl, parseQuickInput } from "@/lib/shopping/parse-input";
+import { itemKey, looksLikeSentence, odaSearchUrl, parseQuickInput } from "@/lib/shopping/parse-input";
+import { useQuickAdd } from "../quick-add";
+import { addFastOrderByName } from "../quick-actions";
 import {
   applyOp,
   cacheItems,
@@ -75,7 +77,12 @@ type Props = {
   runningLow?: RunningLowItem[];
   templates: { id: string; name: string }[];
   ai?: boolean;
+  /** Names of saved fast orders ("Grønn smoothie"): typing one adds its ingredients. */
+  fastOrders?: string[];
 };
+
+/** Marks a saved fast order among the autocomplete suggestions. */
+const FAST = "__fast";
 
 const COLUMNS =
   "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at";
@@ -204,7 +211,23 @@ export function ShoppingList(props: Props) {
     return map;
   }, [props.suggestions]);
 
+  const quick = useQuickAdd();
+  const fastOrders = props.fastOrders ?? [];
+
   function addText(text: string) {
+    if (props.isMainList && online) {
+      // "grønn smoothie" or "2 grønn smoothie": the saved order's ingredients.
+      const name = text.trim().replace(/^\d+\s*(?:porsjon(?:er)?\s+)?/i, "").toLowerCase();
+      if (fastOrders.some((o) => o.toLowerCase() === name)) {
+        void addFastOrderByName(text).then((res) => res.ok && quick.show(res.message));
+        return;
+      }
+      // A whole message ("Trenger grønn smoothie til helgen. Spinat, eple …") goes to Claude instead of being split up.
+      if (props.ai && looksLikeSentence(text)) {
+        quick.send(text);
+        return;
+      }
+    }
     for (const parsed of parseQuickInput(text)) {
       const existing = items.find((i) => !i.checked && itemKey(i.name, i.unit) === itemKey(parsed.name, parsed.unit));
       if (existing) {
@@ -304,7 +327,12 @@ export function ShoppingList(props: Props) {
         </p>
       )}
 
-      <AddField onAdd={addText} suggestions={props.suggestions} compact={store} />
+      <AddField
+        onAdd={addText}
+        suggestions={props.isMainList ? [...fastOrders.map((name) => ({ name, category: FAST })), ...props.suggestions] : props.suggestions}
+        compact={store}
+      />
+      <div className="px-5">{quick.status}</div>
 
       {!store && again.length > 0 && (
         <section className="mt-3 px-5">
@@ -511,6 +539,7 @@ function AddField({
               onClick={() => submit(text.slice(0, text.length - last.length) + m.name)}
             >
               {m.name}
+              {m.category === FAST && <span className="text-muted-foreground"> · fast</span>}
             </button>
           ))}
         </div>

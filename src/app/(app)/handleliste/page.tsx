@@ -24,6 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
     supabase.from("categories").select("slug, name, store_order").order("store_order"),
     supabase.from("shopping_templates").select("id, name").order("name"),
   ]);
+  const { data: fastOrders } = await supabase.from("quick_orders").select("name").order("name");
   const allLists = (lists ?? []) as ListInfo[];
   const active = allLists.find((l) => l.id === liste) ?? allLists[0];
 
@@ -47,6 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
       runningLow={runningLow.map(({ key, name, buyWhere, store, intervalDays, daysSince }) => ({ key, name, buyWhere, store, intervalDays, daysSince }))}
       templates={templates ?? []}
       ai={hasAnthropicKey()}
+      fastOrders={(fastOrders ?? []).map((o) => o.name as string)}
     />
   );
 }

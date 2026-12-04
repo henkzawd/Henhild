@@ -79,7 +79,9 @@ const Schema = z.object({
 export type QuickQuestion = { sporsmal: string; alternativer: string[] };
 export type QuickAnswer = { sporsmal: string; svar: string };
 /** A question after something was done, where each choice is a new instruction for the box (null = do nothing). */
-export type FollowUp = { sporsmal: string; valg: { label: string; tekst: string | null }[] };
+export type FollowUp = { sporsmal: string; valg: { label: string; tekst: string | null; lagre?: SaveOrder }[] };
+/** A new fast order the family can choose to keep ("Grønn smoothie" with its ingredients). */
+export type SaveOrder = { navn: string; porsjoner: number; ingredienser: string[] };
 
 /**
  * Natural-language quick add: "melk og bleier, og minn meg på å ringe forsikringen torsdag"
@@ -121,6 +123,8 @@ Lagrede faste bestillinger: ${orders.length ? JSON.stringify(orders.map((o) => (
 - Er retten ny, lag en vanlig, barnevennlig variant og sett lagre=true, så huskes den til neste gang.
 - En endring for denne gangen («uten spinat i dag») endrer bare denne bestillingen. Sier de «alltid» eller «fra nå», sett lagre=true.
 - Ikke ta med vann, salt og pepper.
+- Beskrivelser av mengde eller utstyr («stor mengde», «nok til å fylle en 2 l blender», «til helgen») er ikke varer: bruk dem til å velge porsjoner og mengder.
+- Lister de opp ingredienser selv («grønn smoothie: spinat, eple, mango»), bruk dem som ingrediensene i bestillingen.
 
 De kan også fjerne og bytte ting. Bruk id-er og datoer fra oversikten under, og bare det som tydelig er ment:
 - «fjern melk» / «vi har egg» → fjern_varer. «bytt melk med havremelk» → bytt_varer.
@@ -247,10 +251,20 @@ ${extra}`,
     if (f.lagre && f.ingredienser.length) {
       const existing = orders.find((o) => o.name.toLowerCase() === f.navn.trim().toLowerCase());
       const row = { name: f.navn.trim().slice(0, 80), servings: f.porsjoner > 0 ? f.porsjoner : 1, ingredients: f.ingredienser.slice(0, 40) };
-      const { error } = existing
-        ? await admin.from("quick_orders").update(row).eq("id", existing.id)
-        : await admin.from("quick_orders").insert({ ...row, household_id: ctx.householdId, created_by: ctx.userId });
-      if (!error) done.push(`${existing ? "oppdaterte" : "lagret"} «${row.name}» som fast bestilling`);
+      if (existing) {
+        // They asked for the change to last ("alltid uten spinat"): update it right away.
+        const { error } = await admin.from("quick_orders").update(row).eq("id", existing.id);
+        if (!error) done.push(`oppdaterte «${row.name}» som fast bestilling`);
+      } else if (!followUp) {
+        // Something new: ask before keeping it, so the box doesn't fill up with one-offs.
+        followUp = {
+          sporsmal: `Lagre «${row.name}» som fast bestilling? Neste gang holder det å skrive «${row.name.toLowerCase()}». Varer: ${list(row.ingredients)}.`,
+          valg: [
+            { label: "Ja, lagre", tekst: null, lagre: { navn: row.name, porsjoner: row.servings, ingredienser: row.ingredients } },
+            { label: "Nei takk", tekst: null },
+          ],
+        };
+      }
     }
   }
   const firsts = (people ?? []).map((p) => ({ id: p.id as string, first: (p.display_name as string).split(" ")[0] }));
