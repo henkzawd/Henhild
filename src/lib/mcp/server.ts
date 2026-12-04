@@ -31,6 +31,10 @@ Ukesmeny: hent oppskrifter, velg retter som deler ingredienser, varier mellom fi
 karakterer og hva som er prioritert, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten.
 Sjekk kalenderen først: kvelder der en voksen er borte (julebord, D&D, LAN, venner o.l.) får en enkel middag for 1 voksen + 1 barn
 (fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester), med voksne=1 og barn=1.
+Endringer: familien kan be om det samme her som i tekstboksen i appen. Bruk fjern_varer, endre_middag (ny rett, rester, bytte dager,
+færre personer), fjern_middag, flytt_oppgave, slett_oppgave, legg_til_plan (fravær) og skjul_avtale (avlyst). Hent først det du endrer,
+så du bruker riktige datoer og id-er. Gjør bare det som tydelig er ment, og si kort hva du endret. Når noen blir borte en kveld eller
+en kveldsavtale avlyses og det står en middag den dagen, spør om middagen skal endres.
 Bestilling på Oda (når Oda-koblingen også er på): hent handlelisten med hent_handleliste og legg hver vare i Oda-handlekurven.
 Velg varer de har kjøpt på Oda før når det går, ellers vanlige, rimelige varianter i passende mengde. Hopp over valgfrie varer
 og varer med «kjopes_hos» (de kjøpes i egen butikk). Står det noe under «snart_tomt» uten «kjopes_hos», spør om det skal med.

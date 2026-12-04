@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, mondayOf, todayInOslo } from "@/lib/dates";
 import { formatQuantity } from "@/lib/recipes/servings";
 import { itemKey, parseQuickInput } from "@/lib/shopping/parse-input";
@@ -7,39 +6,18 @@ import { mainListId, syncMenuToList } from "@/lib/shopping/server";
 import { loadRegularItems } from "@/lib/shopping/running-low-server";
 import { normalizeName } from "@/lib/shopping/running-low";
 import { completeTask, TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
-import { describeRecurrence, fromOsloParts, osloParts, type Recurrence } from "@/lib/tasks/recurrence";
+import { describeRecurrence, osloParts, type Recurrence } from "@/lib/tasks/recurrence";
 import { describeDue, osloDate } from "@/lib/tasks/group";
 import { sendPush } from "@/lib/push/server";
 import { householdEvents } from "@/lib/calendar/server";
 import { isBilling, monthlyAmount, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Billing, type Subscription } from "@/lib/subscriptions";
+import { DATE, int, log, parseWhen, str, ToolError, type McpContext, type Tool } from "./common";
+import { CHANGE_TOOLS } from "./change-tools";
 
-export type McpContext = { admin: SupabaseClient; householdId: string; userId: string };
+export { parseWhen, ToolError };
+export type { McpContext };
 
 type Json = Record<string, unknown>;
-type Tool = {
-  name: string;
-  description: string;
-  inputSchema: Json;
-  run: (ctx: McpContext, args: Json) => Promise<unknown>;
-};
-
-export class ToolError extends Error {}
-
-const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-async function log(ctx: McpContext, action: string, entity: string, entityId: string | null, details: Json = {}) {
-  await ctx.admin.from("activity_log").insert({
-    household_id: ctx.householdId,
-    user_id: ctx.userId,
-    source: "claude",
-    action,
-    entity,
-    entity_id: entityId,
-    details,
-  });
-}
 
 async function members(ctx: McpContext) {
   const { data } = await ctx.admin
@@ -64,18 +42,6 @@ async function findList(ctx: McpContext, name: string | null) {
     .ilike("name", name);
   if (!data?.length) throw new ToolError(`Fant ingen liste som heter «${name}».`);
   return data[0].id as string;
-}
-
-/** "2026-12-24 18:00" or "2026-12-24" in Oslo time, or a full ISO timestamp. */
-export function parseWhen(value: string | null): string | null {
-  if (!value) return null;
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/);
-  if (m) {
-    return fromOsloParts({ year: +m[1], month: +m[2], day: +m[3], hour: m[4] ? +m[4] : 18, minute: m[5] ? +m[5] : 0 }).toISOString();
-  }
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new ToolError(`Forstår ikke tidspunktet «${value}». Bruk ÅÅÅÅ-MM-DD TT:MM.`);
-  return d.toISOString();
 }
 
 const RECURRENCES: Recurrence[] = ["none", "daily", "weekly", "monthly", "yearly", "after_done"];
@@ -690,6 +656,7 @@ export const TOOLS: Tool[] = [
       return { lagt_til: { id: (data as Subscription).id, navn: name } };
     },
   },
+  ...CHANGE_TOOLS,
 ];
 
 export async function callTool(ctx: McpContext, name: string, args: Json) {

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, formatDay, mondayOf } from "@/lib/dates";
 import { syncMenuToList } from "@/lib/shopping/server";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
-import { parseWhen } from "@/lib/mcp/tools";
+import { parseWhen } from "@/lib/mcp/common";
 import { describeDue } from "@/lib/tasks/group";
 import { monthReports } from "@/lib/budget/categories";
 
@@ -195,6 +195,16 @@ export async function swapDinner(ctx: Ctx, c: ChangeContext, s: DinnerSwap) {
       : `la ${name} inn som middag ${formatDay(s.dato, { weekday: "long" })}`,
     listChanged,
   };
+}
+
+/** Same dinner, for a different number of people (e.g. one adult away). */
+export async function resizeDinner(ctx: Ctx, c: ChangeContext, date: string, adults: number | null, children: number | null) {
+  const dinner = c.dinners.find((d) => d.date === date);
+  if (!dinner || (adults === null && children === null)) return null;
+  const next = { adults: Math.max(0, adults ?? dinner.adults), children: Math.max(0, children ?? dinner.children) };
+  await ctx.admin.from("meal_plan_entries").update(next).eq("id", dinner.id).eq("household_id", ctx.householdId);
+  const listChanged = await resync(ctx, [dinner.plan_id]);
+  return { title: dinner.title, ...next, listChanged };
 }
 
 /**
