@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Wish } from "@/lib/wishes/check";
+import { addDays, formatDay, todayInOslo } from "@/lib/dates";
+import { daysUntil, describeLeft } from "@/lib/wishes/needed";
 import { addManualPrice, checkPriceNow, deleteWish, saveWish, setWishStatus, type Result, type WishInput } from "./actions";
 import { PriceChart, type PricePoint } from "./price-chart";
 
@@ -27,7 +29,12 @@ export function WishList({
 }) {
   const [openId, setOpenId] = useState<string | null>(focusId);
   const [adding, setAdding] = useState(false);
-  const active = wishes.filter((w) => w.status === "active");
+  // Things needed within a month come first, soonest at the top.
+  const soon = addDays(todayInOslo(), 30);
+  const urgent = (w: Wish) => (w.needed_by && w.needed_by <= soon ? w.needed_by : null);
+  const active = wishes
+    .filter((w) => w.status === "active")
+    .sort((a, b) => (urgent(a) ?? "9999").localeCompare(urgent(b) ?? "9999"));
   const bought = wishes.filter((w) => w.status === "bought");
 
   return (
@@ -89,6 +96,7 @@ function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; poi
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{w.title}</span>
           <span className="block text-xs text-muted-foreground">
+            {w.needed_by && <NeededBy date={w.needed_by} />}
             {w.priority === 1 && "Høy prioritet · "}
             {w.last_checked_at ? `Sjekket ${ago(w.last_checked_at)}` : "Ikke sjekket ennå"} · {FREQ[w.check_frequency]}
           </span>
@@ -195,6 +203,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
     target: initial?.target_price !== null && initial?.target_price !== undefined ? String(initial.target_price) : "",
     check_frequency: (initial?.check_frequency ?? "weekly") as WishInput["check_frequency"],
     priority: initial?.priority ?? 2,
+    needed_by: initial?.needed_by ?? "",
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -212,6 +221,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
             target_price: v.target ? Number(v.target.replace(/\s/g, "").replace(",", ".")) : null,
             check_frequency: v.check_frequency,
             priority: v.priority,
+            needed_by: v.needed_by || null,
           });
           if (!res.ok) return setError(res.error);
           // Find a first price right away for new wishes.
@@ -247,6 +257,20 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
           <option value="never">Ikke sjekk</option>
         </select>
       </div>
+      <label className="flex items-center gap-3">
+        <span className="shrink-0">Trengs innen</span>
+        <Input type="date" className="h-12" value={v.needed_by} onChange={(e) => setV({ ...v, needed_by: e.target.value })} />
+        {v.needed_by && (
+          <button type="button" className="shrink-0 text-sm text-muted-foreground underline" onClick={() => setV({ ...v, needed_by: "" })}>
+            Fjern
+          </button>
+        )}
+      </label>
+      {v.needed_by && (
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Dere får en påminnelse en måned og en uke før, og prisen sjekkes hver dag den siste måneden.
+        </p>
+      )}
       <div className="flex gap-2" role="radiogroup" aria-label="Prioritet">
         {[1, 2, 3].map((p) => (
           <button
@@ -276,5 +300,14 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
         </Button>
       </div>
     </form>
+  );
+}
+
+function NeededBy({ date }: { date: string }) {
+  const left = daysUntil(todayInOslo(), date);
+  return (
+    <span className={left <= 14 ? "font-medium text-danger" : undefined}>
+      Trengs innen {formatDay(date, { day: "numeric", month: "short" })} ({describeLeft(left)}) ·{" "}
+    </span>
   );
 }

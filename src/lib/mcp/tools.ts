@@ -4,6 +4,8 @@ import { addDays, mondayOf, todayInOslo } from "@/lib/dates";
 import { formatQuantity } from "@/lib/recipes/servings";
 import { itemKey, parseQuickInput } from "@/lib/shopping/parse-input";
 import { mainListId, syncMenuToList } from "@/lib/shopping/server";
+import { loadRegularItems } from "@/lib/shopping/running-low-server";
+import { normalizeName } from "@/lib/shopping/running-low";
 import { completeTask, TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
 import { describeRecurrence, fromOsloParts, osloParts, type Recurrence } from "@/lib/tasks/recurrence";
 import { describeDue, osloDate } from "@/lib/tasks/group";
@@ -82,14 +84,16 @@ export const TOOLS: Tool[] = [
   {
     name: "hent_handleliste",
     description:
-      "Henter det som står igjen på familiens handleliste, sortert etter avdeling i butikken. Varer merket «kan droppes» er valgfrie (ofte ting vi har fra før).",
+      "Henter det som står igjen på familiens handleliste, sortert etter avdeling i butikken. Varer merket «kan droppes» er valgfrie (ofte ting vi har fra før). " +
+      "Varer med «kjopes_hos» kjøper familien i en egen butikk (f.eks. brød på bakeriet): de skal ikke bestilles på Oda. " +
+      "«snart_tomt» er ting de pleier å kjøpe jevnlig og som trolig snart går tomt, men som ikke står på listen.",
     inputSchema: {
       type: "object",
       properties: { liste: { type: "string", description: "Navn på listen. Utelat for hovedlisten." } },
     },
     run: async (ctx, args) => {
       const listId = await findList(ctx, str(args.liste));
-      const [{ data: items }, { data: cats }, { data: lists }] = await Promise.all([
+      const [{ data: items }, { data: cats }, { data: lists }, regular] = await Promise.all([
         ctx.admin
           .from("shopping_items")
           .select("name, quantity, unit, category, optional, alternatives, note")
@@ -97,7 +101,9 @@ export const TOOLS: Tool[] = [
           .eq("checked", false),
         ctx.admin.from("categories").select("slug, name, store_order").order("store_order"),
         ctx.admin.from("shopping_lists").select("name").eq("household_id", ctx.householdId).eq("archived", false),
+        loadRegularItems(ctx.admin, ctx.householdId, todayInOslo()).catch(() => []),
       ]);
+      const elsewhere = new Map(regular.filter((r) => r.buyWhere === "butikk").map((r) => [r.key, r.store ?? "egen butikk"]));
       const order = new Map((cats ?? []).map((c) => [c.slug, c]));
       const sorted = (items ?? []).sort(
         (a, b) => (order.get(a.category)?.store_order ?? 999) - (order.get(b.category)?.store_order ?? 999),
@@ -111,7 +117,17 @@ export const TOOLS: Tool[] = [
           kan_droppes: i.optional,
           alternativer: i.alternatives,
           notat: i.note,
+          kjopes_hos: elsewhere.get(normalizeName(i.name)) ?? null,
         })),
+        snart_tomt: regular
+          .filter((r) => r.due)
+          .slice(0, 8)
+          .map((r) => ({
+            navn: r.name,
+            kjopes_hos: r.buyWhere === "butikk" ? (r.store ?? "egen butikk") : null,
+            pleier_kjopes_hver_dag: r.intervalDays,
+            dager_siden_sist: r.daysSince,
+          })),
       };
     },
   },
@@ -529,12 +545,12 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "hent_onskeliste",
-    description: "Ønskelisten: ting familien vurderer å kjøpe, med siste pris, laveste pris og målpris.",
+    description: "Ønskelisten: ting familien vurderer å kjøpe, med siste pris, laveste pris, målpris og eventuell dato de trengs innen (needed_by).",
     inputSchema: { type: "object", properties: {} },
     run: async (ctx) => {
       const { data } = await ctx.admin
         .from("wishes")
-        .select("id, title, url, notes, priority, target_price, last_price, last_store, lowest_price, usual_price, lowest_90d, deal_note, check_frequency, last_checked_at, status")
+        .select("id, title, url, notes, priority, needed_by, target_price, last_price, last_store, lowest_price, usual_price, lowest_90d, deal_note, check_frequency, last_checked_at, status")
         .eq("household_id", ctx.householdId)
         .neq("status", "archived")
         .order("created_at", { ascending: false });
@@ -553,6 +569,7 @@ export const TOOLS: Tool[] = [
         maalpris: { type: "number", description: "Varsle når prisen er på eller under dette (kr)" },
         sjekk: { type: "string", enum: ["daily", "weekly", "never"], description: "Hvor ofte prisen sjekkes, standard weekly" },
         prioritet: { type: "integer", enum: [1, 2, 3], description: "1 = høy, 2 = middels (standard), 3 = lav" },
+        trengs_innen: { type: "string", description: "ÅÅÅÅ-MM-DD hvis det må kjøpes innen en dato, f.eks. vinterdress før vinteren" },
       },
       required: ["tittel"],
     },
@@ -573,6 +590,7 @@ export const TOOLS: Tool[] = [
           target_price: typeof args.maalpris === "number" ? Math.round(args.maalpris) : null,
           check_frequency: freq,
           priority: [1, 2, 3].includes(Number(args.prioritet)) ? Number(args.prioritet) : 2,
+          needed_by: /^\d{4}-\d{2}-\d{2}$/.test(String(args.trengs_innen ?? "")) ? String(args.trengs_innen) : null,
           source: "claude",
         })
         .select("id, title")

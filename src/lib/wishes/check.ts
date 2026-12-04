@@ -5,6 +5,8 @@ import { isSafePublicUrl } from "@/lib/recipes/import";
 import { sendPush } from "@/lib/push/server";
 import { AI_MODEL_LIGHT, hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable, aiSession } from "@/lib/ai/run";
+import { todayInOslo } from "@/lib/dates";
+import { checkDailyBecauseNeeded } from "./needed";
 import { extractPriceFromHtml, judgeDeal, parsePriceAnswer, usualFromHistory } from "./price";
 
 export type Wish = {
@@ -30,16 +32,20 @@ export type Wish = {
   history_checked_at: string | null;
   deal_note: string | null;
   alerted_at: string | null;
+  needed_by: string | null;
+  needed_reminded: string | null;
 };
 
 export const WISH_COLUMNS =
-  "id, household_id, title, url, notes, target_price, check_frequency, last_checked_at, last_price, last_store, last_price_url, lowest_price, last_alerted_price, check_error, status, priority, usual_price, lowest_90d, history_source, history_checked_at, deal_note, alerted_at";
+  "id, household_id, title, url, notes, target_price, check_frequency, last_checked_at, last_price, last_store, last_price_url, lowest_price, last_alerted_price, check_error, status, priority, usual_price, lowest_90d, history_source, history_checked_at, deal_note, alerted_at, needed_by, needed_reminded";
 
 export function isDue(w: Wish, now: Date) {
   if (w.status !== "active" || w.check_frequency === "never") return false;
   if (!w.last_checked_at) return true;
   const hours = (now.getTime() - Date.parse(w.last_checked_at)) / 3_600_000;
-  return w.check_frequency === "daily" ? hours >= 20 : hours >= 6.5 * 24;
+  // Close to "Trengs innen", the price is checked every day.
+  const daily = w.check_frequency === "daily" || checkDailyBecauseNeeded(w.needed_by, todayInOslo(now));
+  return daily ? hours >= 20 : hours >= 6.5 * 24;
 }
 
 async function priceFromPage(url: string) {

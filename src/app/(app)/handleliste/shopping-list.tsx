@@ -33,6 +33,7 @@ import {
 } from "@/lib/shopping/offline";
 import { PriceCheckPanel } from "./price-check";
 import { OdaButton } from "./oda-button";
+import { RunningLowList, type RunningLowItem } from "./snart-tomt/running-low-list";
 import { cn } from "@/lib/utils";
 import {
   applyTemplate,
@@ -71,6 +72,7 @@ type Props = {
   categories: Category[];
   suggestions: Suggestion[];
   again: Suggestion[];
+  runningLow?: RunningLowItem[];
   templates: { id: string; name: string }[];
   ai?: boolean;
 };
@@ -240,7 +242,8 @@ export function ShoppingList(props: Props) {
     .filter((i) => i.checked)
     .sort((a, b) => (b.checked_at ?? "").localeCompare(a.checked_at ?? ""));
   const onList = new Set(items.filter((i) => !i.checked).map((i) => i.name.toLowerCase()));
-  const again = props.again.filter((s) => !onList.has(s.name.toLowerCase()));
+  const runningLow = (props.runningLow ?? []).filter((i) => !onList.has(i.key));
+  const again = props.again.filter((s) => !onList.has(s.name.toLowerCase()) && !runningLow.some((i) => i.key === s.name.toLowerCase()));
 
   const grouped = categories
     .map((c) => ({ ...c, items: open.filter((i) => i.category === c.slug) }))
@@ -319,6 +322,12 @@ export function ShoppingList(props: Props) {
             ))}
           </div>
         </section>
+      )}
+
+      {!store && runningLow.length > 0 && (
+        <div className="mt-4 px-5">
+          <RunningLowList items={runningLow} onAdd={(name) => addText(name)} />
+        </div>
       )}
 
       {open.length === 0 && optional.length === 0 && checked.length === 0 && (

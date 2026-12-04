@@ -16,6 +16,8 @@ export type WishInput = {
   target_price: number | null;
   check_frequency: "daily" | "weekly" | "never";
   priority: number;
+  /** "Trengs innen", YYYY-MM-DD. */
+  needed_by: string | null;
 };
 
 function clean(v: WishInput) {
@@ -26,7 +28,20 @@ function clean(v: WishInput) {
   const target = v.target_price === null || Number.isNaN(v.target_price) ? null : Math.max(0, Math.round(v.target_price));
   if (!["daily", "weekly", "never"].includes(v.check_frequency)) return { error: "Velg hvor ofte prisen skal sjekkes." };
   const priority = [1, 2, 3].includes(v.priority) ? v.priority : 2;
-  return { row: { title, url, notes: v.notes?.trim() || null, target_price: target, check_frequency: v.check_frequency, priority } };
+  const neededBy = v.needed_by && /^\d{4}-\d{2}-\d{2}$/.test(v.needed_by) ? v.needed_by : null;
+  return {
+    row: {
+      title,
+      url,
+      notes: v.notes?.trim() || null,
+      target_price: target,
+      check_frequency: v.check_frequency,
+      priority,
+      needed_by: neededBy,
+      // A new date starts the reminders over.
+      needed_reminded: null as string | null,
+    },
+  };
 }
 
 export async function saveWish(id: string | null, input: WishInput): Promise<Result> {
@@ -34,6 +49,10 @@ export async function saveWish(id: string | null, input: WishInput): Promise<Res
   const c = clean(input);
   if (!c.row) return { ok: false, error: c.error! };
   const supabase = await createClient();
+  if (id) {
+    const { data: before } = await supabase.from("wishes").select("needed_by, needed_reminded").eq("id", id).maybeSingle();
+    if (before?.needed_by === c.row.needed_by) c.row.needed_reminded = (before?.needed_reminded as string | null) ?? null;
+  }
   const { data, error } = id
     ? await supabase.from("wishes").update(c.row).eq("id", id).select("id").single()
     : await supabase.from("wishes").insert(c.row).select("id").single();

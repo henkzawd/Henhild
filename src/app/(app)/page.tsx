@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CalendarDays, ChefHat, ChevronRight, Repeat, ShoppingCart, TrendingDown } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronRight, Gift, Repeat, ShoppingCart, TrendingDown } from "lucide-react";
+import { daysUntil, describeLeft } from "@/lib/wishes/needed";
 import { formatDay } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { PushSetup } from "@/components/push-setup";
@@ -13,6 +14,8 @@ import type { HouseholdEvent } from "@/lib/calendar/server";
 import { TodayTasks } from "./today-tasks";
 import { QuickAdd } from "./quick-add";
 import { hasAnthropicKey } from "@/lib/ai/config";
+import { loadRunningLow } from "@/lib/shopping/running-low-server";
+import { RunningLowList } from "./handleliste/snart-tomt/running-low-list";
 
 export default async function TodayPage() {
   const profile = await requireProfile();
@@ -21,7 +24,10 @@ export default async function TodayPage() {
   const today = todayInOslo(now);
   const supabase = await createClient();
   const s = await todaySummary(supabase, createAdminClient(), profile.household_id, profile.id, today);
-  const { count: calendarCount } = await supabase.from("calendar_feeds").select("id", { count: "exact", head: true });
+  const [{ count: calendarCount }, runningLow] = await Promise.all([
+    supabase.from("calendar_feeds").select("id", { count: "exact", head: true }),
+    loadRunningLow(supabase, profile.household_id, today, 5),
+  ]);
   const time = describeTime(s.dinner?.recipe?.total_minutes ?? null, s.dinner?.recipe?.active_minutes ?? null);
   const tomorrow = dinnerTitle(s.dinnerTomorrow);
 
@@ -94,6 +100,34 @@ export default async function TodayPage() {
             </>
           )}
         </Section>
+
+        <RunningLowList
+          items={runningLow.map(({ key, name, buyWhere, store, intervalDays, daysSince }) => ({ key, name, buyWhere, store, intervalDays, daysSince }))}
+        />
+
+        {s.neededSoon.length > 0 && (
+          <Section title="Trengs snart" icon={<Gift />} href="/onsker">
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+              {s.neededSoon.map((w) => {
+                const left = daysUntil(today, w.needed_by);
+                return (
+                  <li key={w.id}>
+                    <Link href={`/onsker?onske=${w.id}`} className="block px-4 py-3 active:bg-muted">
+                      <span className="flex justify-between gap-3">
+                        <span className="font-medium">{w.title}</span>
+                        {w.last_price !== null && <span className="tabular-nums">{Math.round(w.last_price).toLocaleString("nb-NO")} kr</span>}
+                      </span>
+                      <span className={`block text-xs ${left <= 7 ? "text-danger" : "text-muted-foreground"}`}>
+                        Innen {formatDay(w.needed_by, { day: "numeric", month: "short" })} ({describeLeft(left)})
+                        {w.last_store ? ` · billigst nå hos ${w.last_store}` : ""}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
+        )}
 
         {s.priceAlerts.length > 0 && (
           <Section title="Prisvarsler" icon={<TrendingDown />} href="/onsker">

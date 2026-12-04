@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 
 const PROMPT =
   "Bruk koblingene 3. skift og Oda: hent handlelisten min fra 3. skift og legg varene i Oda-handlekurven. " +
-  "Velg varer jeg har kjøpt før når det går, ellers vanlige, rimelige varianter. Hopp over valgfrie varer, og spør meg hvis du er usikker. " +
+  "Velg varer jeg har kjøpt før når det går, ellers vanlige, rimelige varianter. Hopp over valgfrie varer og varer vi kjøper i egen butikk, " +
+  "spør om det som snart er tomt skal med, og spør meg hvis du er usikker. " +
   "Gi meg lenken til handlekurven til slutt, og si hvilke varer du ikke fant.";
 
 /**

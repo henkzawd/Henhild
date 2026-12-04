@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import type { BudgetAdvice } from "@/lib/ai/budget";
 import type { BudgetSettings } from "@/lib/budget/server";
 import { askBudgetAdvice, deleteAllTransactions, saveBudgetSettings, setMerchantCategory, uploadBudgetFiles } from "./actions";
+import type { ShopQuestion } from "@/lib/ai/shops";
+import { shopQuestionsFromBudget } from "./shop-actions";
+import { ShopQuestions } from "./shop-questions";
 
 const kr = (n: number) => `${Math.round(n).toLocaleString("nb-NO")} kr`;
 type Msg = { ok: boolean; text: string } | null;
@@ -18,8 +21,10 @@ function Message({ message }: { message: Msg }) {
 
 export function UploadBudgetFiles() {
   const [message, setMessage] = useState<Msg>(null);
+  const [questions, setQuestions] = useState<ShopQuestion[]>([]);
   const [busy, start] = useTransition();
   return (
+    <>
     <form
       className="rounded-lg border border-border bg-surface p-4"
       onSubmit={(e) => {
@@ -30,7 +35,10 @@ export function UploadBudgetFiles() {
         start(async () => {
           const res = await uploadBudgetFiles(form);
           setMessage(res.ok ? { ok: true, text: res.message ?? "Ferdig." } : { ok: false, text: res.error });
-          if (res.ok) el.reset();
+          if (!res.ok) return;
+          el.reset();
+          // Claude may want to ask what they buy in shops it hasn't seen before.
+          setQuestions(await shopQuestionsFromBudget().catch(() => []));
         });
       }}
     >
@@ -48,7 +56,7 @@ export function UploadBudgetFiles() {
         className="mt-3 block w-full text-sm file:mr-3 file:h-10 file:rounded-md file:border-0 file:bg-muted file:px-4 file:text-foreground"
       />
       <Button className="mt-3 w-full" disabled={busy}>
-        <FileUp /> {busy ? "Leser …" : "Last opp"}
+        <FileUp /> {busy ? "Leser og ser etter butikker …" : "Last opp"}
       </Button>
       <Message message={message} />
       <details className="mt-3">
@@ -61,6 +69,14 @@ export function UploadBudgetFiles() {
         </ol>
       </details>
     </form>
+    <ShopQuestions
+      questions={questions}
+      onDone={(text) => {
+        setQuestions([]);
+        if (text) setMessage({ ok: true, text });
+      }}
+    />
+    </>
   );
 }
 

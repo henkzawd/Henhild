@@ -7,12 +7,15 @@ import { formatDay } from "@/lib/dates";
 import { BILLING_LABELS, kr } from "@/lib/subscriptions";
 import type { BankAnalysis, SubscriptionCandidate } from "@/lib/ai/bank";
 import { addCandidate, deleteBankImports, uploadBankFile } from "./actions";
+import type { ShopQuestion } from "@/lib/ai/shops";
+import { ShopQuestions } from "../budsjett/shop-questions";
 
 type Latest = { filename: string | null; transactions: number; from: string; to: string; analysis: BankAnalysis } | null;
 
 export function BankUpload({ latest, known }: { latest: Latest; known: string[] }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [added, setAdded] = useState<string[]>([]);
+  const [questions, setQuestions] = useState<ShopQuestion[]>([]);
   const [busy, start] = useTransition();
   const a = latest?.analysis;
   const candidates = (a?.subscriptions ?? []).filter((c) => !known.includes(c.name.toLowerCase()) && !added.includes(c.name));
@@ -36,6 +39,7 @@ export function BankUpload({ latest, known }: { latest: Latest; known: string[] 
           start(async () => {
             const res = await uploadBankFile(form);
             setMessage(res.ok ? { ok: true, text: res.message ?? "Ferdig." } : { ok: false, text: res.error });
+            if (res.ok && res.questions?.length) setQuestions(res.questions);
           });
         }}
       >
@@ -61,6 +65,13 @@ export function BankUpload({ latest, known }: { latest: Latest; known: string[] 
           </ol>
         </details>
       </form>
+      <ShopQuestions
+        questions={questions}
+        onDone={(text) => {
+          setQuestions([]);
+          if (text) setMessage({ ok: true, text });
+        }}
+      />
 
       {latest && a && (
         <div className="space-y-4">

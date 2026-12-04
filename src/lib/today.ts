@@ -26,7 +26,7 @@ export async function todaySummary(
 ) {
   const tomorrow = addDays(today, 1);
   const soon = addDays(today, 14);
-  const [dinnerRes, tasksRes, shoppingRes, events, subsRes, wishesRes] = await Promise.all([
+  const [dinnerRes, tasksRes, shoppingRes, events, subsRes, wishesRes, neededRes] = await Promise.all([
     supabase
       .from("meal_plan_entries")
       .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes)")
@@ -52,6 +52,14 @@ export async function todaySummary(
       .eq("status", "active")
       .not("alerted_at", "is", null)
       .gte("alerted_at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
+    supabase
+      .from("wishes")
+      .select("id, title, needed_by, last_price, last_store, lowest_90d")
+      .eq("household_id", householdId)
+      .eq("status", "active")
+      .gte("needed_by", addDays(today, -1))
+      .lte("needed_by", addDays(today, 30))
+      .order("needed_by"),
   ]);
 
   const dinners = (dinnerRes.data ?? []) as unknown as (NonNullable<Dinner> & { date: string })[];
@@ -76,10 +84,17 @@ export async function todaySummary(
       .map((r) => ({ ...r, amount_nok: Number(r.amount_nok) }))
       .filter((r) => r.billing !== "month" && r.billing !== "week" ? true : !!r.binding_until && r.binding_until <= soon),
     priceAlerts: ((wishesRes.data ?? []) as PriceAlert[]).map((w) => ({ ...w, last_price: w.last_price === null ? null : Number(w.last_price) })),
+    // "Trengs innen" within a month.
+    neededSoon: ((neededRes.data ?? []) as NeededWish[]).map((w) => ({
+      ...w,
+      last_price: w.last_price === null ? null : Number(w.last_price),
+      lowest_90d: w.lowest_90d === null ? null : Number(w.lowest_90d),
+    })),
   };
 }
 
 type Renewal = { id: string; name: string; amount_nok: number; billing: string; next_charge: string | null; binding_until: string | null };
+type NeededWish = { id: string; title: string; needed_by: string; last_price: number | null; last_store: string | null; lowest_90d: number | null };
 type PriceAlert = { id: string; title: string; last_price: number | null; last_store: string | null; target_price: number | null; deal_note: string | null; alerted_at: string };
 
 export function dinnerTitle(d: Dinner) {

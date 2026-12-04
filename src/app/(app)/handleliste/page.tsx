@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { mainListId, purchaseSuggestions } from "@/lib/shopping/server";
 import { hasAnthropicKey } from "@/lib/ai/config";
+import { todayInOslo } from "@/lib/dates";
+import { loadRunningLow } from "@/lib/shopping/running-low-server";
 import { ShoppingList, type Item, type ListInfo } from "./shopping-list";
 
 export const metadata: Metadata = { title: "Handleliste" };
@@ -12,7 +14,7 @@ const ITEM_COLUMNS =
   "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ liste?: string }> }) {
-  await requireProfile();
+  const profile = await requireProfile();
   const { liste } = await searchParams;
   const supabase = await createClient();
 
@@ -25,9 +27,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
   const allLists = (lists ?? []) as ListInfo[];
   const active = allLists.find((l) => l.id === liste) ?? allLists[0];
 
-  const [{ data: items }, { suggestions, again }] = await Promise.all([
+  const isMainList = active.id === allLists[0].id;
+  const [{ data: items }, { suggestions, again }, runningLow] = await Promise.all([
     supabase.from("shopping_items").select(ITEM_COLUMNS).eq("list_id", active.id).order("created_at"),
     purchaseSuggestions(supabase),
+    isMainList ? loadRunningLow(supabase, profile.household_id, todayInOslo()) : Promise.resolve([]),
   ]);
 
   return (
@@ -35,11 +39,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
       key={active.id}
       lists={allLists}
       activeList={active}
-      isMainList={active.id === allLists[0].id}
+      isMainList={isMainList}
       initialItems={(items ?? []) as Item[]}
       categories={categories ?? []}
       suggestions={suggestions}
       again={again}
+      runningLow={runningLow.map(({ key, name, buyWhere, store, intervalDays, daysSince }) => ({ key, name, buyWhere, store, intervalDays, daysSince }))}
       templates={templates ?? []}
       ai={hasAnthropicKey()}
     />

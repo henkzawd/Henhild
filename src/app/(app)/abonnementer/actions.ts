@@ -10,6 +10,7 @@ import { decodeBankFile, parseBankCsv, summarize } from "@/lib/bank/csv";
 import { analyzeWithClaude, analyzeWithoutClaude, type BankAnalysis, type SubscriptionCandidate } from "@/lib/ai/bank";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
+import { askAboutShops, type ShopQuestion } from "@/lib/ai/shops";
 import { ensureYearlyReview, isBilling, nextChargeFrom, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Subscription } from "@/lib/subscriptions";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -103,7 +104,7 @@ export async function addCandidate(c: SubscriptionCandidate): Promise<Result> {
  * Reads an uploaded bank statement, finds subscriptions and frequent expenses, and keeps only the
  * summary. The file itself is not saved.
  */
-export async function uploadBankFile(form: FormData): Promise<Result> {
+export async function uploadBankFile(form: FormData): Promise<Result & { questions?: ShopQuestion[] }> {
   const profile = await requireProfile();
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Velg en fil først." };
@@ -121,6 +122,10 @@ export async function uploadBankFile(form: FormData): Promise<Result> {
   const { data: existing } = await supabase.from("subscriptions").select("name").eq("active", true);
   const names = (existing ?? []).map((s) => s.name as string);
 
+  // Questions about shops they use often run alongside the analysis, and never stop the upload.
+  const questionsPromise = askAboutShops(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, merchants).catch(
+    () => [] as ShopQuestion[],
+  );
   let analysis: BankAnalysis;
   let note = "";
   if (hasAnthropicKey()) {
@@ -146,7 +151,7 @@ export async function uploadBankFile(form: FormData): Promise<Result> {
   });
   if (saveError) return { ok: false, error: "Kunne ikke lagre resultatet." };
   revalidatePath("/abonnementer");
-  return { ok: true, message: `Leste ${transactions.length} transaksjoner.${note}` };
+  return { ok: true, message: `Leste ${transactions.length} transaksjoner.${note}`, questions: await questionsPromise };
 }
 
 export async function deleteBankImports(): Promise<Result> {
