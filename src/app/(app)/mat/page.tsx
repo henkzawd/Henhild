@@ -57,9 +57,9 @@ export default async function MenuPage() {
         <div className="flex items-start gap-3">
           <Sparkles className="mt-0.5 size-5 shrink-0 text-accent" />
           <div className="text-sm">
-            <p className="font-medium">Forslag hver lørdag</p>
+            <p className="font-medium">Forslag hver fredag</p>
             <p className="mt-1 text-muted-foreground">
-              Claude foreslår en ukesmeny lørdag morgen, med retter som deler ingredienser og det dere
+              Claude foreslår en ukesmeny fredag morgen, med retter som deler ingredienser og det dere
               har likt best, og enklere middager de kveldene en av dere er borte. Dere godkjenner eller
               justerer, og så lages handlelisten.
             </p>
