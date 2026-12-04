@@ -44,6 +44,13 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
   } catch (err) {
     if (!(err instanceof AiUnavailable) && !(err instanceof Anthropic.APIError)) throw err;
     if (err instanceof AiUnavailable && err.message) return { ok: false, error: err.message };
+    if (err instanceof Anthropic.APIError) {
+      console.error("Quick add: Claude failed", err.status, err.message);
+      // Changes and questions need Claude; say why it failed instead of quietly doing something simpler.
+      if (/^(fjern|slett|bytt|flytt|hva|hvor|hvilke)\b/i.test(input) || input.split(/\s+/).length > 8) {
+        return { ok: false, error: aiErrorMessage(err) };
+      }
+    }
     // Without Claude: a saved fast order by name ("2 smoothie"), otherwise everything goes on the shopping list.
     const { data: orders } = await admin.from("quick_orders").select(QUICK_ORDER_COLUMNS).eq("household_id", ctx.householdId);
     const m = input.match(/^(\d+)?\s*(?:porsjon(?:er)?\s+)?(.+)$/i);
@@ -65,6 +72,15 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
   if (!done.length && !answer) return { ok: false, error: "Fant ingenting å gjøre. Prøv å skrive det litt annerledes." };
   const sentence = done.length > 1 ? `${done.slice(0, -1).join(", ")} og ${done[done.length - 1]}` : (done[0] ?? "");
   return { ok: true, message: sentence ? `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.` : "", followUp, answer, undoId };
+}
+
+/** Plain words for why Claude didn't answer, with the code so it can be looked into. */
+function aiErrorMessage(err: InstanceType<typeof Anthropic.APIError>) {
+  const code = `(feilkode ${err.status ?? "ukjent"}: ${String(err.message).slice(0, 160)})`;
+  if (err.status === 401 || err.status === 403) return `Nøkkelen til Claude virker ikke. ${code}`;
+  if (err.status === 429 || err.status === 529 || (err.status ?? 0) >= 500) return `Claude er opptatt akkurat nå. Prøv igjen om litt. ${code}`;
+  if (/credit|billing|balance/i.test(String(err.message))) return `Claude-kontoen til appen er tom for kreditt. ${code}`;
+  return `Claude kunne ikke svare. ${code}`;
 }
 
 /** "Angre" right after the box changed something. */
