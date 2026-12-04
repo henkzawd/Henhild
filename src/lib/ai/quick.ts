@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatDay, todayInOslo } from "@/lib/dates";
 import { osloParts } from "@/lib/tasks/recurrence";
@@ -76,6 +75,27 @@ const Schema = z.object({
   ).describe("Bare når et svar tydelig endrer resultatet og ikke kan antas. Når du spør, er alle de andre listene tomme."),
 });
 
+// Every list may be left out by Claude; an empty one means nothing to do.
+export const quickToolSchema = (() => {
+  const json = z.toJSONSchema(Schema) as Record<string, unknown>;
+  delete json.$schema;
+  return json as { type: "object"; [key: string]: unknown };
+})();
+
+/** Fills in what Claude left out (a missing list = empty, a missing field = null), so the answer still passes the check. */
+function withDefaults(input: unknown, shape: z.ZodRawShape = Schema.shape): Record<string, unknown> {
+  const obj = input && typeof input === "object" ? { ...(input as Record<string, unknown>) } : {};
+  for (const [key, field] of Object.entries(shape)) {
+    const value = obj[key];
+    if (field instanceof z.ZodArray) {
+      const element = field.element;
+      const list = Array.isArray(value) ? value : [];
+      obj[key] = element instanceof z.ZodObject ? list.map((v) => withDefaults(v, element.shape)) : list;
+    } else if (value === undefined) obj[key] = null;
+  }
+  return obj;
+}
+
 export type QuickQuestion = { sporsmal: string; alternativer: string[] };
 export type QuickAnswer = { sporsmal: string; svar: string };
 /** A question after something was done, where each choice is a new instruction for the box (null = do nothing). */
@@ -106,11 +126,12 @@ export async function quickAdd(
   const facts = await changeContext(changeCtx, today);
   const extra = await questionFacts(changeCtx, facts, today);
 
-  const response = await client.messages.parse({
+  const response = await client.messages.create({
     model: AI_MODEL_LIGHT,
     max_tokens: 8000,
     system: `Du gjør om det en forelder skriver i en familieapp (Oslo) til handlinger: legge til, fjerne og bytte varer, oppgaver, ønsker, middager og kalenderavtaler.
 I dag er ${formatDay(today, { weekday: "long" })} ${today}, klokka ${String(now.hour).padStart(2, "0")}:${String(now.minute).padStart(2, "0")}.
+Svar alltid ved å kalle verktøyet «handlinger» én gang, med tomme lister for det som ikke skal gjøres.
 Den som skriver heter ${ctx.firstName}. Familien: ${names.join(", ")} og et lite barn.
 «Minn meg på» betyr en oppgave for ${ctx.firstName}. Dager som «torsdag» betyr førstkommende torsdag (i dag hvis det er i dag og ikke for sent).
 Ting fra butikken er varer. Ikke finn på noe som ikke står der.
@@ -155,10 +176,14 @@ ${extra}`,
           : text,
       },
     ],
-    output_config: { format: zodOutputFormat(Schema) },
+    // A tool instead of a fixed answer format: the schema has grown too large for that (Claude refuses it).
+    tools: [{ name: "handlinger", description: "Det appen skal gjøre ut fra beskjeden. Kall alltid dette verktøyet, én gang.", input_schema: quickToolSchema }],
+    tool_choice: { type: "auto" },
   });
   await record(response.usage, response.model);
-  const out = response.parsed_output;
+  const call = response.content.find((b) => b.type === "tool_use" && b.name === "handlinger");
+  const parsed = call && call.type === "tool_use" ? Schema.safeParse(withDefaults(call.input)) : null;
+  const out = parsed?.success ? parsed.data : null;
   if (response.stop_reason === "refusal" || !out) throw new AiUnavailable("Claude forsto ikke helt. Prøv å skrive det litt annerledes.");
 
   if (out.sporsmal.length && !answers.length) return { questions: out.sporsmal.slice(0, 3) };
