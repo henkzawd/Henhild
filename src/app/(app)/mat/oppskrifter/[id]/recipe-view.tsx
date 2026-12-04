@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarPlus, Check, Clock, ExternalLink, Flag, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
+import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import type { Ingredient, Recipe, RecipeStats } from "@/lib/recipes/types";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { describeTime, DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { addToMenu, archiveRecipe, logMeal, setPriority, type ActionResult } from "../../actions";
 import { addRecipeToShoppingList } from "../../../handleliste/actions";
+import { CookMode } from "./cook-mode";
 
 type Props = {
   recipe: Recipe;
@@ -32,6 +33,7 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
   const [panel, setPanel] = useState<null | "rate" | "plan">(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const [cooking, setCooking] = useState(false);
   const time = describeTime(recipe.total_minutes, recipe.active_minutes);
   const factor = scaleFactor(Number(recipe.base_servings), adults, children);
 
@@ -187,7 +189,12 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
 
       {recipe.steps.length > 0 && (
         <section className="mt-8">
-          <h3 className="mb-3 text-lg font-medium">Slik gjør du</h3>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h3 className="text-lg font-medium">Slik gjør du</h3>
+            <Button size="sm" onClick={() => setCooking(true)}>
+              <ChefHat /> Start matlaging
+            </Button>
+          </div>
           <ol className="space-y-4">
             {recipe.steps.map((s, n) => (
               <li key={n} className="flex gap-4">
@@ -199,6 +206,22 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
             ))}
           </ol>
         </section>
+      )}
+
+      {cooking && (
+        <CookMode
+          title={recipe.title}
+          portions={describePortions(adults, children)}
+          steps={recipe.steps}
+          ingredients={ingredients.map((i) => {
+            const idx = choice[i.id] ?? -1;
+            const alt = idx >= 0 ? i.alternatives[idx] : null;
+            const qty = alt ? (alt.quantity ?? null) : i.quantity;
+            const unit = alt ? (alt.unit ?? null) : i.unit;
+            return { id: i.id, amount: formatQuantity(scaleQuantity(qty, factor, unit), unit), name: alt?.name ?? i.name, optional: i.optional };
+          })}
+          onClose={() => setCooking(false)}
+        />
       )}
 
       <footer className="mt-10 space-y-4 border-t border-border pt-5 text-sm text-muted-foreground">

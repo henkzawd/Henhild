@@ -52,7 +52,7 @@ export async function sendTestPush() {
 }
 
 /** Which notifications this person wants. */
-export async function setNotificationPrefs(prefs: { morning_brief_enabled?: boolean; notify_tasks?: boolean }) {
+export async function setNotificationPrefs(prefs: { morning_brief_enabled?: boolean; weekly_summary_enabled?: boolean; notify_tasks?: boolean }) {
   const profile = await requireProfile();
   const supabase = await createClient();
   await supabase.from("profiles").update(prefs).eq("id", profile.id);

@@ -42,3 +42,13 @@ describe("faste bestillinger", () => {
     expect(scaleLines(["1 banan", "1 dl havregryn", "kanel"], 2)).toEqual(["2 Banan", "2 dl Havregryn", "kanel"]);
   });
 });
+
+import { minutesIn } from "@/app/(app)/mat/oppskrifter/[id]/cook-mode";
+describe("tidtaker i matlaging", () => {
+  it("finds the time in a step", () => {
+    expect(minutesIn("Stek i 10–12 minutter til gylden")).toBe(12);
+    expect(minutesIn("La det småkoke 1 time")).toBe(60);
+    expect(minutesIn("Ha i 2 dl melk")).toBeNull();
+    expect(minutesIn("Steikes i 25 min på 200 grader")).toBe(25);
+  });
+});

@@ -32,6 +32,7 @@ import {
   type QueuedOp,
 } from "@/lib/shopping/offline";
 import { PriceCheckPanel } from "./price-check";
+import { OdaButton } from "./oda-button";
 import { cn } from "@/lib/utils";
 import {
   applyTemplate,
@@ -405,6 +406,7 @@ export function ShoppingList(props: Props) {
       </div>
 
       {!store && props.ai && open.length > 0 && <PriceCheckPanel listId={listId} />}
+      {!store && props.isMainList && open.length > 0 && <OdaButton />}
 
       {!store && (
         <ListTools

@@ -13,7 +13,7 @@ const ITEMS = [
   { href: "/mer", label: "Mer", icon: Menu },
 ] as const;
 
-const MORE_PATHS = ["/mer", "/onsker", "/abonnementer", "/budsjett", "/innstillinger", "/kom-i-gang"];
+const MORE_PATHS = ["/mer", "/uka", "/onsker", "/abonnementer", "/budsjett", "/innstillinger", "/kom-i-gang"];
 
 export function BottomNav() {
   const pathname = usePathname();

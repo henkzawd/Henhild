@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Download, Gift, Repeat, Settings, Sparkles, Wallet } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronRight, Download, Gift, Repeat, Settings, Sparkles, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { requireProfile } from "@/lib/session";
 
@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: "Mer" };
 
 const LINKS = [
   { href: "/onsker", label: "Ønskeliste", icon: Gift },
+  { href: "/uka", label: "Uka", icon: CalendarRange },
   { href: "/budsjett", label: "Budsjett", icon: Wallet },
   { href: "/abonnementer", label: "Abonnementer", icon: Repeat },
   { href: "/innstillinger/kalender", label: "Kalender", icon: CalendarDays },

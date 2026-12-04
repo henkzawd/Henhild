@@ -3,10 +3,11 @@
 import { useState, useTransition } from "react";
 import { setNotificationPrefs } from "./push-actions";
 
-type Prefs = { morning_brief_enabled: boolean; notify_tasks: boolean };
+type Prefs = { morning_brief_enabled: boolean; weekly_summary_enabled: boolean; notify_tasks: boolean };
 
 const LABELS: { key: keyof Prefs; label: string; hint: string }[] = [
   { key: "morning_brief_enabled", label: "Morgenvarsel kl. 07", hint: "Dagens middag, oppgaver og avtaler" },
+  { key: "weekly_summary_enabled", label: "Ukesoppsummering søndag kl. 19", hint: "Neste ukes middager, oppgaver, planer og budsjett" },
   { key: "notify_tasks", label: "Påminnelser om oppgaver", hint: "Når en oppgave skal gjøres" },
 ];
 

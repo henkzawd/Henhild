@@ -30,7 +30,10 @@ Svar på norsk. Mengder i oppskrifter gjelder 2 voksne + 1 barn. Alt du skriver 
 Ukesmeny: hent oppskrifter, velg retter som deler ingredienser, varier mellom fisk, kjøtt og vegetar, ta hensyn til
 karakterer og hva som er prioritert, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten.
 Sjekk kalenderen først: kvelder der en voksen er borte (julebord, D&D, LAN, venner o.l.) får en enkel middag for 1 voksen + 1 barn
-(fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester), med voksne=1 og barn=1.`;
+(fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester), med voksne=1 og barn=1.
+Bestilling på Oda (når Oda-koblingen også er på): hent handlelisten med hent_handleliste og legg hver vare i Oda-handlekurven.
+Velg varer de har kjøpt på Oda før når det går, ellers vanlige, rimelige varianter i passende mengde. Hopp over valgfrie varer.
+Spør ved tvil (f.eks. økologisk eller ikke). Ikke huk av varer i appen. Gi til slutt lenken til handlekurven og si hva du ikke fant.`;
 
 type RpcRequest = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> };
 

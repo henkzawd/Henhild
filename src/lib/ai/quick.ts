@@ -124,6 +124,9 @@ De kan også fjerne og bytte ting. Bruk id-er og datoer fra oversikten under, og
 - «fjern melk» / «vi har egg» → fjern_varer. «bytt melk med havremelk» → bytt_varer.
 - «fjern middag fredag», «fjern tacoen» → fjern_middager (varene til middagen fjernes da også fra handlelisten automatisk).
 - «bytt middag tirsdag og torsdag» → bytt_middager med bytt_med_dato. «bytt fredag til pizza» / «noe raskere på onsdag» → bytt_middager med en rett fra oppskriftene (helst) eller fritekst. Ber de deg velge, velg noe som passer dagen og ikke allerede står i planen.
+- Rester («vi har rester av lasagne», «nok lasagne til i morgen») → bytt_middager for dagen de mener (ellers i morgen) med tittel «Rester: lasagne» og samme antall personer.
+  Middagen som byttes ut, flyttes til første dag uten middag senere samme uke (en ekstra bytt_middager med samme oppskrift_id/tittel); finnes ingen ledig dag, fjernes den bare.
+  Varene til middagen som forsvant, tas da automatisk av handlelisten. Rester av en ingrediens («halv pakke kjøttdeig igjen») er ikke rester av middag: foreslå heller i «svar» en rett fra oppskriftene som bruker den.
 - «fjern oppgaven om forsikring» → fjern_oppgaver. «flytt støvsuging til lørdag» → flytt_oppgaver (behold klokkeslettet hvis ikke nytt er nevnt).
 - «fjern julebord fredag», «D&D er avlyst» → fjern_avtaler med nøyaktig dato og tittel. Appen skjuler den bare i appen; selve kalenderen endres ikke.
 - «bytt» om en avtale (f.eks. «julebordet er flyttet til lørdag») kan ikke gjøres her: fjern den gamle, og nevn ikke noe mer.

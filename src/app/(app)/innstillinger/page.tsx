@@ -14,7 +14,7 @@ export default async function SettingsPage() {
   const supabase = await createClient();
   const { data: prefs } = await supabase
     .from("profiles")
-    .select("morning_brief_enabled, notify_tasks")
+    .select("morning_brief_enabled, weekly_summary_enabled, notify_tasks")
     .eq("id", profile.id)
     .single();
   return (
@@ -23,7 +23,7 @@ export default async function SettingsPage() {
       <section className="mb-8 px-5">
         <h2 className="mb-3 text-lg font-medium">Varsler</h2>
         <PushSetup />
-        <NotificationPrefs initial={{ morning_brief_enabled: prefs?.morning_brief_enabled ?? true, notify_tasks: prefs?.notify_tasks ?? true }} />
+        <NotificationPrefs initial={{ morning_brief_enabled: prefs?.morning_brief_enabled ?? true, weekly_summary_enabled: prefs?.weekly_summary_enabled ?? true, notify_tasks: prefs?.notify_tasks ?? true }} />
       </section>
       <section className="mb-8 px-5">
         <h2 className="mb-3 text-lg font-medium">Koblinger</h2>
