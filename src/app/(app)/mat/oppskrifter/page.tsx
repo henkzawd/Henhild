@@ -7,6 +7,8 @@ import { Stars } from "@/components/stars";
 import { listRecipes, type RecipeListItem } from "@/lib/recipes/queries";
 import { cn } from "@/lib/utils";
 import { DIFFICULTY_LABELS } from "@/lib/recipes/time";
+import { createClient } from "@/lib/supabase/server";
+import { restoreRecipe } from "../actions";
 
 export const metadata: Metadata = { title: "Oppskrifter" };
 
@@ -36,7 +38,11 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
   const { sort: rawSort, enkel } = await searchParams;
   const sort: SortKey = typeof rawSort === "string" && rawSort in SORTS ? (rawSort as SortKey) : "navn";
   const onlyEasy = enkel === "1";
-  const all = await listRecipes();
+  const supabase = await createClient();
+  const [all, { data: removed }] = await Promise.all([
+    listRecipes(),
+    supabase.from("recipes").select("id, title").eq("archived", true).order("updated_at", { ascending: false }).limit(30),
+  ]);
   const recipes = sortRecipes(onlyEasy ? all.filter((r) => r.difficulty === "enkel") : all, sort);
   const href = (s: SortKey, easy: boolean) => {
     const params = new URLSearchParams();
@@ -110,6 +116,22 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
       >
         <Plus /> Legg til oppskrift
       </Link>
+
+      {(removed ?? []).length > 0 && (
+        <details id="fjernet" className="mt-6 mb-6 rounded-lg border border-border bg-surface p-4 text-sm">
+          <summary className="cursor-pointer font-medium">Fjernede oppskrifter ({removed!.length})</summary>
+          <ul className="mt-2 divide-y divide-border">
+            {removed!.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 py-2">
+                <span className="min-w-0 flex-1 truncate">{r.title}</span>
+                <form action={restoreRecipe.bind(null, r.id as string)}>
+                  <button className="font-medium underline">Hent tilbake</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

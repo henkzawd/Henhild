@@ -85,8 +85,13 @@ export async function addToMenu(recipeId: string, date: string): Promise<ActionR
 export async function removeMenuEntry(entryId: string): Promise<ActionResult> {
   await requireProfile();
   const supabase = await createClient();
+  const { data: entry } = await supabase.from("meal_plan_entries").select("plan_id, plan:meal_plans(status)").eq("id", entryId).maybeSingle();
   await supabase.from("meal_plan_entries").delete().eq("id", entryId);
+  // An approved menu has put its ingredients on the list: take this dinner's off again.
+  const status = (entry?.plan as unknown as { status: string } | null)?.status;
+  if (entry && status && status !== "draft") await syncMenuToList(supabase, entry.plan_id as string);
   revalidatePath("/mat", "layout");
+  revalidatePath("/handleliste");
   return { ok: true };
 }
 
@@ -212,5 +217,13 @@ export async function archiveRecipe(recipeId: string) {
   const supabase = await createClient();
   await supabase.from("recipes").update({ archived: true }).eq("id", recipeId);
   revalidatePath("/mat", "layout");
-  redirect("/mat/oppskrifter");
+  redirect("/mat/oppskrifter#fjernet");
+}
+
+/** Brings back a recipe that was removed. */
+export async function restoreRecipe(recipeId: string) {
+  await requireProfile();
+  const supabase = await createClient();
+  await supabase.from("recipes").update({ archived: false }).eq("id", recipeId);
+  revalidatePath("/mat", "layout");
 }

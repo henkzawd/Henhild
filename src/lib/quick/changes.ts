@@ -29,7 +29,8 @@ export async function changeContext(ctx: Ctx, today: string) {
       .from("meal_plan_entries")
       .select("id, plan_id, date, title, recipe_id, adults, children, note, recipe:recipes(title), plan:meal_plans(status)")
       .eq("household_id", householdId)
-      .gte("date", addDays(today, -1))
+      // From the start of this week (or yesterday, on a Monday), so past days can be cleared too.
+      .gte("date", [mondayOf(today), addDays(today, -1)].sort()[0])
       .lte("date", addDays(today, 20))
       .order("date"),
     admin.from("recipes").select("id, title, tags, total_minutes").eq("household_id", householdId).eq("archived", false).limit(300),

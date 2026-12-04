@@ -114,7 +114,7 @@ function Week({
                   <span className="text-muted-foreground/60">–</span>
                 )}
               </span>
-              {entry && plan?.status === "draft" && <RemoveEntryButton entryId={entry.id} />}
+              {entry && <RemoveEntryButton entryId={entry.id} />}
             </li>
           );
         })}

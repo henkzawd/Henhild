@@ -232,11 +232,37 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
         ) : (
           recipe.source_name && <p>Kilde: {recipe.source_name}</p>
         )}
-        <form action={archiveRecipe.bind(null, recipe.id)}>
-          <button className="text-danger underline">Fjern oppskriften</button>
-        </form>
+        <RemoveRecipe id={recipe.id} title={recipe.title} />
       </footer>
     </article>
+  );
+}
+
+/** Asks first, so a recipe isn't removed by a slip of the finger. */
+function RemoveRecipe({ id, title }: { id: string; title: string }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" className="text-danger underline" onClick={() => setAsking(true)}>
+        Fjern oppskriften
+      </button>
+    );
+  }
+  return (
+    <div role="alertdialog" aria-label="Fjern oppskriften" className="rounded-lg border border-danger/40 bg-surface p-4 text-foreground">
+      <p className="font-medium">Er du sikker på at du vil fjerne «{title}»?</p>
+      <p className="mt-1 text-muted-foreground">Den forsvinner fra oppskriftene og fra forslagene. Du kan hente den tilbake nederst under Oppskrifter.</p>
+      <div className="mt-3 flex gap-2">
+        <Button type="button" variant="outline" className="flex-1" onClick={() => setAsking(false)}>
+          Avbryt
+        </Button>
+        <form action={archiveRecipe.bind(null, id)} className="flex-1">
+          <Button variant="danger" className="w-full">
+            Ja, fjern
+          </Button>
+        </form>
+      </div>
+    </div>
   );
 }
 
