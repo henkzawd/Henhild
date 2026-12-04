@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { ArrowUp, Plus } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { ArrowUp, Mic, Plus, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QuestionDialog, type Question } from "@/components/question-dialog";
+import { useDictation } from "@/components/use-dictation";
 import type { FollowUp } from "@/lib/ai/quick";
 import { quickAddAnything, undoQuickAdd, type QuickResult } from "./quick-actions";
-
 
 /** One field for everything: "melk og bleier, smoothie til Ola, og minn meg på å ringe forsikringen torsdag". */
 export function QuickAdd({ claude }: { claude: boolean }) {
@@ -17,6 +17,26 @@ export function QuickAdd({ claude }: { claude: boolean }) {
   const [questions, setQuestions] = useState<{ text: string; list: Question[] } | null>(null);
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
   const [busy, start] = useTransition();
+  const dictation = useDictation(setText);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  // The box grows with the text, so a longer spoken message can be read and corrected.
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  }, [text]);
+
+  const submit = () => {
+    if (!text.trim() || busy) return;
+    dictation.stop();
+    const value = text;
+    setMessage(null);
+    setAnswer(null);
+    setUndoId(null);
+    start(async () => handle(value, await quickAddAnything(value)));
+  };
 
   const handle = (value: string, res: QuickResult) => {
     if (res.ok === "ask") {
@@ -34,26 +54,45 @@ export function QuickAdd({ claude }: { claude: boolean }) {
   return (
     <div>
       <form
-        className="flex items-center gap-2 rounded-full border border-border bg-surface pl-4 pr-1.5 focus-within:border-accent"
+        className={`flex items-end gap-2 rounded-3xl border bg-surface py-1.5 pl-4 pr-1.5 focus-within:border-accent ${dictation.listening ? "border-accent" : "border-border"}`}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!text.trim()) return;
-          const value = text;
-          setMessage(null);
-          setAnswer(null);
-          setUndoId(null);
-          start(async () => handle(value, await quickAddAnything(value)));
+          submit();
         }}
       >
-        <Plus className="size-5 shrink-0 text-muted-foreground" />
-        <input
-          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-          placeholder={claude ? "Melk, fjern middag fredag, hva mangler til tacoen?" : "Legg til varer: melk, egg, 2 avokado"}
+        <Plus className="mb-2.5 size-5 shrink-0 text-muted-foreground" />
+        <textarea
+          ref={field}
+          rows={1}
+          className="min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 outline-none placeholder:text-muted-foreground"
+          placeholder={
+            dictation.listening ? "Snakk nå …" : claude ? "Melk, fjern middag fredag, hva mangler til tacoen?" : "Legg til varer: melk, egg, 2 avokado"
+          }
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
           enterKeyHint="send"
           aria-label="Legg til hva som helst"
         />
+        {dictation.supported && (
+          <button
+            type="button"
+            aria-label={dictation.listening ? "Stopp opptak" : "Snakk"}
+            aria-pressed={dictation.listening}
+            disabled={busy}
+            onClick={() => (dictation.listening ? dictation.stop() : dictation.start(text))}
+            className={`grid size-10 shrink-0 place-items-center rounded-full disabled:opacity-40 ${
+              dictation.listening ? "animate-pulse bg-accent text-white" : "text-muted-foreground active:bg-muted"
+            }`}
+          >
+            {dictation.listening ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
+          </button>
+        )}
         <button
           aria-label="Legg til"
           disabled={busy || !text.trim()}
@@ -62,6 +101,12 @@ export function QuickAdd({ claude }: { claude: boolean }) {
           <ArrowUp className={`size-5 ${busy ? "animate-pulse" : ""}`} />
         </button>
       </form>
+      {dictation.listening && (
+        <p className="mt-2 px-4 text-sm text-muted-foreground">
+          Jeg lytter. Ombestemmer du deg, bare si det («nei, lørdag»). Trykk på firkanten når du er ferdig.
+        </p>
+      )}
+      {dictation.error && <p className="mt-2 px-4 text-sm text-danger">{dictation.error}</p>}
       {busy && !questions && !followUp && <p className="mt-2 px-4 text-sm text-muted-foreground">Claude sorterer …</p>}
       {answer && <p className="mt-3 whitespace-pre-line rounded-lg border border-border bg-surface p-3 text-sm">{answer}</p>}
       {message && (

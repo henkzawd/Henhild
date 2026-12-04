@@ -112,6 +112,8 @@ I dag er ${formatDay(today, { weekday: "long" })} ${today}, klokka ${String(now.
 Den som skriver heter ${ctx.firstName}. Familien: ${names.join(", ")} og et lite barn.
 «Minn meg på» betyr en oppgave for ${ctx.firstName}. Dager som «torsdag» betyr førstkommende torsdag (i dag hvis det er i dag og ikke for sent).
 Ting fra butikken er varer. Ikke finn på noe som ikke står der.
+Teksten er ofte diktert med tale, så den kan mangle tegnsetting og ha feilhørte ord: tolk det som er mest sannsynlig ment.
+Ombestemmer de seg underveis («melk, nei forresten havremelk», «fredag, eller nei, lørdag», «glem det med egg»), gjelder bare det siste. Ta ikke med det de trakk tilbake.
 
 Faste bestillinger er ting som ikke er middag, men som de lager ofte (smoothie, bananpannekaker, grøt, matpakke, bakst).
 Lagrede faste bestillinger: ${orders.length ? JSON.stringify(orders.map((o) => ({ navn: o.name, porsjoner: Number(o.servings), ingredienser: o.ingredients, notat: o.note }))) : "ingen ennå"}.
