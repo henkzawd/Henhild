@@ -6,6 +6,7 @@ import { formatDay, todayInOslo } from "@/lib/dates";
 import { osloParts } from "@/lib/tasks/recurrence";
 import { callTool } from "@/lib/mcp/tools";
 import { QUICK_ORDER_COLUMNS, type QuickOrder } from "@/lib/shopping/quick-orders";
+import { changeContext, describeContext, hideEvent, moveTask, removeDinner, removeItems, removeTasks, swapDinner } from "@/lib/quick/changes";
 import { AI_MODEL_LIGHT } from "./config";
 import { AiUnavailable, aiSession } from "./run";
 
@@ -29,16 +30,34 @@ const Schema = z.object({
       lagre: z.boolean().describe("true for en ny rett, eller når de sier at endringen skal gjelde fra nå av"),
     }),
   ).describe("Faste bestillinger: ting som ikke er middag"),
+  fjern_varer: z.array(z.string()).describe("id-er fra handlelisten som skal bort"),
+  bytt_varer: z.array(z.object({ fra_id: z.string(), til: z.string().describe("Ny vare, mengde først") })),
+  fjern_middager: z.array(z.string()).describe("Datoer (ÅÅÅÅ-MM-DD) der middagen skal fjernes fra planen"),
+  bytt_middager: z.array(
+    z.object({
+      dato: z.string(),
+      oppskrift_id: z.string().nullable().describe("Ny rett fra oppskriftene, eller null"),
+      tittel: z.string().nullable().describe("Ny rett som fritekst når den ikke finnes blant oppskriftene, f.eks. «Fiskepinner og potetmos»"),
+      bytt_med_dato: z.string().nullable().describe("Når to dager skal bytte middag med hverandre"),
+      voksne: z.number().int().nullable(),
+      barn: z.number().int().nullable(),
+    }),
+  ),
+  fjern_oppgaver: z.array(z.string()).describe("id-er på oppgaver som skal slettes"),
+  flytt_oppgaver: z.array(z.object({ id: z.string(), forfall: z.string().describe("«ÅÅÅÅ-MM-DD TT:MM»") })),
+  fjern_avtaler: z.array(z.object({ dato: z.string(), tittel: z.string().describe("Nøyaktig tittel fra kalenderen") })),
   sporsmal: z.array(
     z.object({
       sporsmal: z.string().describe("Kort, f.eks. «Hvor mange porsjoner?»"),
       alternativer: z.array(z.string()).describe("2–5 korte svaralternativer"),
     }),
-  ).describe("Bare når et svar tydelig endrer hva som skal kjøpes. Når du spør, er alle de andre listene tomme."),
+  ).describe("Bare når et svar tydelig endrer resultatet og ikke kan antas. Når du spør, er alle de andre listene tomme."),
 });
 
 export type QuickQuestion = { sporsmal: string; alternativer: string[] };
 export type QuickAnswer = { sporsmal: string; svar: string };
+/** A question after something was done, where each choice is a new instruction for the box (null = do nothing). */
+export type FollowUp = { sporsmal: string; valg: { label: string; tekst: string | null }[] };
 
 /**
  * Natural-language quick add: "melk og bleier, og minn meg på å ringe forsikringen torsdag"
@@ -49,7 +68,7 @@ export async function quickAdd(
   ctx: { householdId: string; userId: string; firstName: string },
   text: string,
   answers: QuickAnswer[] = [],
-): Promise<{ done: string[]; questions?: undefined } | { questions: QuickQuestion[]; done?: undefined }> {
+): Promise<{ done: string[]; followUp: FollowUp | null; questions?: undefined } | { questions: QuickQuestion[]; done?: undefined }> {
   const { client, record } = await aiSession(admin, { householdId: ctx.householdId, userId: ctx.userId, feature: "quick" });
   const { data: people } = await admin.from("profiles").select("display_name").eq("household_id", ctx.householdId);
   const names = (people ?? []).map((p) => (p.display_name as string).split(" ")[0]);
@@ -57,11 +76,13 @@ export async function quickAdd(
   const orders = (saved ?? []) as QuickOrder[];
   const now = osloParts(new Date());
   const today = todayInOslo();
+  const changeCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
+  const facts = await changeContext(changeCtx, today);
 
   const response = await client.messages.parse({
     model: AI_MODEL_LIGHT,
-    max_tokens: 4000,
-    system: `Du sorterer det en forelder skriver i en familieapp (Oslo) i handlevarer, oppgaver og ønsker.
+    max_tokens: 6000,
+    system: `Du gjør om det en forelder skriver i en familieapp (Oslo) til handlinger: legge til, fjerne og bytte varer, oppgaver, ønsker, middager og kalenderavtaler.
 I dag er ${formatDay(today, { weekday: "long" })} ${today}, klokka ${String(now.hour).padStart(2, "0")}:${String(now.minute).padStart(2, "0")}.
 Den som skriver heter ${ctx.firstName}. Familien: ${names.join(", ")} og et lite barn.
 «Minn meg på» betyr en oppgave for ${ctx.firstName}. Dager som «torsdag» betyr førstkommende torsdag (i dag hvis det er i dag og ikke for sent).
@@ -73,7 +94,19 @@ Lagrede faste bestillinger: ${orders.length ? JSON.stringify(orders.map((o) => (
 - Er retten ny, lag en vanlig, barnevennlig variant og sett lagre=true, så huskes den til neste gang.
 - En endring for denne gangen («uten spinat i dag») endrer bare denne bestillingen. Sier de «alltid» eller «fra nå», sett lagre=true.
 - Ikke ta med vann, salt og pepper.
-- Still spørsmål bare når det er gunstig: når svaret tydelig endrer handlelisten og ikke kan antas, f.eks. antall porsjoner for noe nytt, eller hva som skal i en ny rett med flere vanlige varianter. Høyst 3 spørsmål. Spør aldri om noe som er lagret eller nevnt.`,
+
+De kan også fjerne og bytte ting. Bruk id-er og datoer fra oversikten under, og bare det som tydelig er ment:
+- «fjern melk» / «vi har egg» → fjern_varer. «bytt melk med havremelk» → bytt_varer.
+- «fjern middag fredag», «fjern tacoen» → fjern_middager (varene til middagen fjernes da også fra handlelisten automatisk).
+- «bytt middag tirsdag og torsdag» → bytt_middager med bytt_med_dato. «bytt fredag til pizza» / «noe raskere på onsdag» → bytt_middager med en rett fra oppskriftene (helst) eller fritekst. Ber de deg velge, velg noe som passer dagen og ikke allerede står i planen.
+- «fjern oppgaven om forsikring» → fjern_oppgaver. «flytt støvsuging til lørdag» → flytt_oppgaver (behold klokkeslettet hvis ikke nytt er nevnt).
+- «fjern julebord fredag», «D&D er avlyst» → fjern_avtaler med nøyaktig dato og tittel. Appen skjuler den bare i appen; selve kalenderen endres ikke.
+- «bytt» om en avtale (f.eks. «julebordet er flyttet til lørdag») kan ikke gjøres her: fjern den gamle, og nevn ikke noe mer.
+
+Still spørsmål bare når det er gunstig: når svaret tydelig endrer resultatet og ikke kan antas, f.eks. antall porsjoner for noe nytt, hva som skal i en ny rett med flere vanlige varianter, eller hvilken av to like ting som skal fjernes. Høyst 3 spørsmål. Spør aldri om noe som er lagret eller nevnt.
+
+Oversikt nå:
+${describeContext(facts, today)}`,
     messages: [
       {
         role: "user",
@@ -92,9 +125,64 @@ Lagrede faste bestillinger: ${orders.length ? JSON.stringify(orders.map((o) => (
 
   const toolCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
   const done: string[] = [];
+  let followUp: FollowUp | null = null;
+  const weekday = (d: string) => formatDay(d, { weekday: "long" });
+
+  // Removals and swaps first, so "bytt melk med havremelk" ends with havremelk on the list.
+  const removed = await removeItems(changeCtx, facts, [...out.fjern_varer, ...out.bytt_varer.map((b) => b.fra_id)]);
+  if (removed.length) done.push(`fjernet ${list(removed)} fra handlelisten`);
+  const replacements = out.bytt_varer.map((b) => b.til).filter(Boolean);
+  if (replacements.length) {
+    const res = await callTool(toolCtx, "legg_til_varer", { varer: replacements });
+    if (!res.isError) done.push(`la til ${list(replacements)}`);
+  }
+  for (const date of out.fjern_middager) {
+    const res = await removeDinner(changeCtx, facts, date);
+    if (res) done.push(`fjernet ${res.title} ${weekday(date)}${res.listChanged ? " og varene til den fra handlelisten" : ""}`);
+  }
+  for (const swap of out.bytt_middager) {
+    const res = await swapDinner(changeCtx, facts, swap);
+    if (res) done.push(`${res.text}${res.listChanged ? " (handlelisten er oppdatert)" : ""}`);
+  }
+  const removedTasks = await removeTasks(changeCtx, facts, out.fjern_oppgaver);
+  if (removedTasks.length) done.push(`slettet ${removedTasks.length === 1 ? "oppgaven" : "oppgavene"} ${list(removedTasks.map((t) => `«${t}»`))}`);
+  for (const m of out.flytt_oppgaver) {
+    try {
+      const title = await moveTask(changeCtx, facts, m.id, m.forfall);
+      if (title) done.push(`flyttet «${title}» til ${weekday(m.forfall.slice(0, 10))} ${m.forfall.slice(11, 16)}`.trim());
+    } catch {
+      // A time Claude wrote that we can't read: skip it rather than fail everything.
+    }
+  }
+  for (const a of out.fjern_avtaler) {
+    const res = await hideEvent(changeCtx, facts, a.dato, a.tittel);
+    if (!res) continue;
+    done.push(`skjulte «${res.title}» ${weekday(a.dato)} i appen`);
+    if (res.dinner && !followUp) {
+      const simple = res.dinner.adults < 2 || /enkel|én voksen|1 voksen/i.test(res.dinner.note ?? "");
+      followUp = {
+        sporsmal: simple
+          ? `${capitalize(weekday(a.dato))} er planlagt som en enkel middag (${res.dinner.title}) fordi «${res.title}» sto i kalenderen. Vil dere endre middagen nå som alle er hjemme?`
+          : `«${res.title}» var på kvelden ${weekday(a.dato)}, og middagen er ${res.dinner.title}. Vil dere endre middagen?`,
+        valg: [
+          { label: "Bytt til vanlig middag for hele familien", tekst: `Bytt middagen ${weekday(a.dato)} ${a.dato} til en vanlig middag for 2 voksne og barnet, gjerne fra oppskriftene` },
+          ...(simple ? [{ label: "Behold, men lag til alle", tekst: `Middagen ${a.dato} skal være for 2 voksne og 1 barn, samme rett` }] : []),
+          { label: "Behold som den er", tekst: null },
+        ],
+      };
+    } else if (res.evening && !res.dinner && !followUp) {
+      followUp = {
+        sporsmal: `Det står ingen middag ${weekday(a.dato)}. Vil du at Claude foreslår en?`,
+        valg: [
+          { label: "Ja, foreslå en", tekst: `Legg inn en middag ${weekday(a.dato)} ${a.dato} for hele familien, fra oppskriftene` },
+          { label: "Nei takk", tekst: null },
+        ],
+      };
+    }
+  }
   if (out.varer.length) {
     const res = await callTool(toolCtx, "legg_til_varer", { varer: out.varer });
-    if (!res.isError) done.push(`${out.varer.length} ${out.varer.length === 1 ? "vare" : "varer"} på handlelisten`);
+    if (!res.isError) done.push(`la ${out.varer.length} ${out.varer.length === 1 ? "vare" : "varer"} på handlelisten`);
   }
   for (const t of out.oppgaver) {
     const ansvarlig = t.ansvarlig === null || /^(meg|jeg)$/i.test(t.ansvarlig) ? ctx.firstName : t.ansvarlig;
@@ -105,16 +193,16 @@ Lagrede faste bestillinger: ${orders.length ? JSON.stringify(orders.map((o) => (
       ...(t.intervall ? { intervall: t.intervall } : {}),
       ansvarlig,
     });
-    if (!res.isError) done.push(`oppgave «${t.tittel}»${t.forfall ? ` (${t.forfall.replace(/^\d{4}-(\d{2})-(\d{2})/, "$2.$1")})` : ""}`);
+    if (!res.isError) done.push(`laget oppgaven «${t.tittel}»${t.forfall ? ` (${t.forfall.replace(/^\d{4}-(\d{2})-(\d{2})/, "$2.$1")})` : ""}`);
   }
   for (const w of out.onsker) {
     const res = await callTool(toolCtx, "legg_til_onske", { tittel: w });
-    if (!res.isError) done.push(`«${w}» på ønskelisten`);
+    if (!res.isError) done.push(`la «${w}» på ønskelisten`);
   }
   for (const f of out.faste) {
     if (f.ingredienser.length) {
       const res = await callTool(toolCtx, "legg_til_varer", { varer: f.ingredienser });
-      if (!res.isError) done.push(`ingrediensene til ${f.navn.toLowerCase()} (${f.porsjoner} ${f.porsjoner === 1 ? "porsjon" : "porsjoner"})`);
+      if (!res.isError) done.push(`la ingrediensene til ${f.navn.toLowerCase()} (${f.porsjoner} ${f.porsjoner === 1 ? "porsjon" : "porsjoner"})`);
     }
     if (f.lagre && f.ingredienser.length) {
       const existing = orders.find((o) => o.name.toLowerCase() === f.navn.trim().toLowerCase());
@@ -125,5 +213,8 @@ Lagrede faste bestillinger: ${orders.length ? JSON.stringify(orders.map((o) => (
       if (!error) done.push(`${existing ? "oppdaterte" : "lagret"} «${row.name}» som fast bestilling`);
     }
   }
-  return { done };
+  return { done, followUp };
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} og ${xs[xs.length - 1]}` : xs[0]);

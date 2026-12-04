@@ -6,12 +6,12 @@ import { requireProfile } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
-import { quickAdd, type QuickAnswer, type QuickQuestion } from "@/lib/ai/quick";
+import { quickAdd, type FollowUp, type QuickAnswer, type QuickQuestion } from "@/lib/ai/quick";
 import { QUICK_ORDER_COLUMNS, scaleLines, type QuickOrder } from "@/lib/shopping/quick-orders";
 import { callTool } from "@/lib/mcp/tools";
 
 export type QuickResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; followUp?: FollowUp | null }
   | { ok: false; error: string }
   | { ok: "ask"; questions: QuickQuestion[] };
 
@@ -24,6 +24,7 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
   const ctx = { householdId: profile.household_id, userId: profile.id, firstName: profile.display_name.split(" ")[0] };
 
   let done: string[];
+  let followUp: FollowUp | null = null;
   try {
     if (!hasAnthropicKey()) throw new AiUnavailable("");
     const res = await quickAdd(
@@ -34,6 +35,7 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
     );
     if (res.questions) return { ok: "ask", questions: res.questions };
     done = res.done;
+    followUp = res.followUp;
   } catch (err) {
     if (!(err instanceof AiUnavailable) && !(err instanceof Anthropic.APIError)) throw err;
     if (err instanceof AiUnavailable && err.message) return { ok: false, error: err.message };
@@ -47,14 +49,15 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
         varer: scaleLines(order.ingredients, portions / Number(order.servings)),
       });
       revalidatePath("/", "layout");
-      return { ok: true, message: `La inn ingrediensene til ${order.name.toLowerCase()} (${portions} porsjoner).` };
+      return { ok: true, message: `La ingrediensene til ${order.name.toLowerCase()} (${portions} porsjoner).` };
     }
+    if (/^(fjern|slett|bytt|flytt)\b/i.test(input)) return { ok: false, error: "Å fjerne, bytte og flytte ting krever at Claude er slått på." };
     const items = input.split(/,|\bog\b|\n/).map((s) => s.trim()).filter(Boolean);
     await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", { varer: items });
-    done = [`${items.length} ${items.length === 1 ? "vare" : "varer"} på handlelisten`];
+    done = [`la ${items.length} ${items.length === 1 ? "vare" : "varer"} på handlelisten`];
   }
   revalidatePath("/", "layout");
-  if (!done.length) return { ok: false, error: "Fant ingenting å legge inn." };
+  if (!done.length) return { ok: false, error: "Fant ingenting å gjøre. Prøv å skrive det litt annerledes." };
   const sentence = done.length > 1 ? `${done.slice(0, -1).join(", ")} og ${done[done.length - 1]}` : done[0];
-  return { ok: true, message: `La inn ${sentence}.` };
+  return { ok: true, message: `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`, followUp };
 }

@@ -21,7 +21,7 @@ type Tool = {
   run: (ctx: McpContext, args: Json) => Promise<unknown>;
 };
 
-class ToolError extends Error {}
+export class ToolError extends Error {}
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
@@ -65,7 +65,7 @@ async function findList(ctx: McpContext, name: string | null) {
 }
 
 /** "2026-12-24 18:00" or "2026-12-24" in Oslo time, or a full ISO timestamp. */
-function parseWhen(value: string | null): string | null {
+export function parseWhen(value: string | null): string | null {
   if (!value) return null;
   const m = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/);
   if (m) {

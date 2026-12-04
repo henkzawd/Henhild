@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, formatDay } from "@/lib/dates";
-import { eventsFromIcs, type CalEvent } from "./parse";
+import { eventsFromIcs, isOnDay, type CalEvent } from "./parse";
 import { decryptUrl, encryptUrl, isEncrypted } from "./secret";
 
 export type HouseholdEvent = CalEvent & { owner: string; calendar: string };
@@ -54,7 +54,18 @@ export async function householdEvents(admin: SupabaseClient, householdId: string
       }
     }),
   );
-  return results.flat().sort((a, b) => (a.startDate + (a.time ?? "")).localeCompare(b.startDate + (b.time ?? "")));
+  const { data: hidden } = await admin
+    .from("calendar_hidden_events")
+    .select("date, title")
+    .eq("household_id", householdId)
+    .gte("date", addDays(fromDay, -30))
+    .lte("date", toDay);
+  const isHidden = (e: CalEvent) =>
+    (hidden ?? []).some((h) => (h.title as string).toLowerCase() === e.title.toLowerCase() && isOnDay(e, h.date as string));
+  return results
+    .flat()
+    .filter((e) => !isHidden(e))
+    .sort((a, b) => (a.startDate + (a.time ?? "")).localeCompare(b.startDate + (b.time ?? "")));
 }
 
 /**

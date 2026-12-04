@@ -60,3 +60,12 @@ export async function createIcsFeed(kind: "middag" | "oppgaver") {
   revalidatePath("/innstillinger/kalender");
   return { ok: true as const, token };
 }
+
+/** Shows an event again that was hidden through the quick-add box. */
+export async function unhideEvent(id: string) {
+  await requireProfile();
+  const supabase = await createClient();
+  await supabase.from("calendar_hidden_events").delete().eq("id", id);
+  revalidatePath("/innstillinger/kalender");
+  revalidatePath("/");
+}

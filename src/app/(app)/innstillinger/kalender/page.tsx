@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { CalendarFeeds } from "./calendar-feeds";
 import { FeedLinks } from "./feed-links";
+import { UnhideButton } from "./unhide-button";
+import { formatDay, todayInOslo } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Kalender" };
 
@@ -14,6 +16,11 @@ export default async function CalendarSettingsPage() {
     supabase.from("calendar_feeds").select("id, name, host, last_error").order("created_at"),
     supabase.from("ics_feeds").select("kind").is("revoked_at", null),
   ]);
+  const { data: hidden } = await supabase
+    .from("calendar_hidden_events")
+    .select("id, date, title")
+    .gte("date", todayInOslo())
+    .order("date");
   const feeds = (data ?? []).map((f) => ({
     id: f.id as string,
     name: f.name as string,
@@ -80,6 +87,22 @@ export default async function CalendarSettingsPage() {
           Outlook: Innstillinger → Kalender → Delte kalendere → «Publiser en kalender», og kopier ICS-lenken. Menyvalgene kan
           hete litt annerledes. Nye avtaler dukker opp i appen innen ca. en halvtime (Google kan bruke litt lenger tid).
         </p>
+        {(hidden ?? []).length > 0 && (
+          <section>
+            <h2 className="text-lg font-medium">Skjulte avtaler</h2>
+            <p className="mb-2 text-muted-foreground">Fjernet fra appen via tekstboksen. De står fortsatt i kalenderen deres.</p>
+            <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+              {(hidden ?? []).map((h) => (
+                <li key={h.id as string} className="flex items-center justify-between gap-3 px-4 py-2">
+                  <span>
+                    {formatDay(h.date as string, { weekday: "short", day: "numeric", month: "short" })}: {h.title as string}
+                  </span>
+                  <UnhideButton id={h.id as string} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   );

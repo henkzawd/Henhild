@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { ArrowUp, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { FollowUp } from "@/lib/ai/quick";
 import { quickAddAnything, type QuickResult } from "./quick-actions";
 
 type Question = { sporsmal: string; alternativer: string[] };
@@ -13,6 +14,7 @@ export function QuickAdd({ claude }: { claude: boolean }) {
   const [text, setText] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [questions, setQuestions] = useState<{ text: string; list: Question[] } | null>(null);
+  const [followUp, setFollowUp] = useState<FollowUp | null>(null);
   const [busy, start] = useTransition();
 
   const handle = (value: string, res: QuickResult) => {
@@ -22,6 +24,7 @@ export function QuickAdd({ claude }: { claude: boolean }) {
     }
     setQuestions(null);
     setMessage(res.ok ? { ok: true, text: res.message } : { ok: false, text: res.error });
+    setFollowUp(res.ok ? (res.followUp ?? null) : null);
     if (res.ok) setText("");
   };
 
@@ -40,7 +43,7 @@ export function QuickAdd({ claude }: { claude: boolean }) {
         <Plus className="size-5 shrink-0 text-muted-foreground" />
         <input
           className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
-          placeholder={claude ? "Melk, smoothie til i morgen, minn meg på å ringe forsikringen" : "Legg til varer: melk, egg, 2 avokado"}
+          placeholder={claude ? "Melk, fjern middag fredag, minn meg på å ringe forsikringen" : "Legg til varer: melk, egg, 2 avokado"}
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="send"
@@ -54,7 +57,7 @@ export function QuickAdd({ claude }: { claude: boolean }) {
           <ArrowUp className={`size-5 ${busy ? "animate-pulse" : ""}`} />
         </button>
       </form>
-      {busy && !questions && <p className="mt-2 px-4 text-sm text-muted-foreground">Claude sorterer …</p>}
+      {busy && !questions && !followUp && <p className="mt-2 px-4 text-sm text-muted-foreground">Claude sorterer …</p>}
       {message && <p className={`mt-2 px-4 text-sm ${message.ok ? "text-muted-foreground" : "text-danger"}`}>{message.text}</p>}
       {questions && (
         <QuestionDialog
@@ -66,6 +69,37 @@ export function QuickAdd({ claude }: { claude: boolean }) {
           onAnswer={(answers) => start(async () => handle(questions.text, await quickAddAnything(questions.text, answers)))}
         />
       )}
+      {followUp && (
+        <FollowUpDialog
+          followUp={followUp}
+          busy={busy}
+          onChoose={(tekst) => {
+            if (!tekst) {
+              setFollowUp(null);
+              return;
+            }
+            start(async () => handle(tekst, await quickAddAnything(tekst)));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A question after something was done, e.g. "Vil dere endre middagen?" when an evening event is removed. */
+function FollowUpDialog({ followUp, busy, onChoose }: { followUp: FollowUp; busy: boolean; onChoose: (tekst: string | null) => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="Spørsmål">
+      <div className="w-full max-w-md rounded-t-2xl bg-background p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:rounded-2xl">
+        <p className="text-lg font-medium">{followUp.sporsmal}</p>
+        <div className="mt-4 space-y-2">
+          {followUp.valg.map((v) => (
+            <Button key={v.label} className="w-full" variant={v.tekst ? "primary" : "outline"} disabled={busy} onClick={() => onChoose(v.tekst)}>
+              {busy && v.tekst ? "Jobber …" : v.label}
+            </Button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
