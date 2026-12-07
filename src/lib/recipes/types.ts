@@ -1,3 +1,6 @@
+/** Tag on popular recipes picked from Oda; shown as a badge and a filter in the recipe list. */
+export const ODA_FAVORITE_TAG = "oda-favoritt";
+
 export type Alternative = { name: string; quantity?: number | null; unit?: string | null; note?: string | null };
 
 export type Ingredient = {

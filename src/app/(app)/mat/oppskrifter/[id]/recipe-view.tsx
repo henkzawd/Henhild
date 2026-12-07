@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
-import type { Ingredient, Recipe, RecipeStats } from "@/lib/recipes/types";
+import { ODA_FAVORITE_TAG, type Ingredient, type Recipe, type RecipeStats } from "@/lib/recipes/types";
 import {
   DEFAULT_ADULTS,
   DEFAULT_CHILDREN,
@@ -97,6 +97,9 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
         {recipe.difficulty && <span>{DIFFICULTY_LABELS[recipe.difficulty]}</span>}
         <Stars value={stats?.avg_rating ?? null} />
         {(stats?.times_cooked ?? 0) > 0 && <span>Laget {stats!.times_cooked} ganger</span>}
+        {recipe.tags?.includes(ODA_FAVORITE_TAG) && (
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">Oda-favoritt</span>
+        )}
         {recipe.priority === "next_week" && (
           <span className="inline-flex items-center gap-1 text-accent">
             <Flag className="size-4" /> Prioritert neste uke

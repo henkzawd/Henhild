@@ -7,7 +7,7 @@
     "image_url": "https://images.oda.com/oppskrifter/10b0b5b0-5dd8-4fd0-8d29-e4c0280c4796.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x9c6334ba0af6e26edac9f4530f7d9c1de0a4386c",
     "base_servings": 4,
     "total_minutes": 30, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["kylling", "rask", "barnevennlig"],
+    "tags": ["oda-favoritt", "kylling", "rask", "barnevennlig"],
     "ingredients": [
       { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Jasminris", "quantity": 2, "unit": "pose", "category": "torrvarer", "note": "Kokeposer" },
@@ -38,7 +38,7 @@
     "image_url": "https://images.oda.com/oppskrifter/290b9a18-515e-41c6-8261-ee2fab5b6be2.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x26c0aa6180f52cdbfa531653073f9e055a501252",
     "base_servings": 4,
     "total_minutes": 30, "active_minutes": 15, "difficulty": "enkel",
-    "tags": ["kjøttdeig", "pasta", "rask", "barnevennlig"],
+    "tags": ["oda-favoritt", "kjøttdeig", "pasta", "rask", "barnevennlig"],
     "ingredients": [
       { "name": "Kjøttboller", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
       { "name": "Fusilli", "quantity": 400, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Fullkornspasta", "quantity": 400, "unit": "g" }] },
@@ -69,7 +69,7 @@
     "image_url": "https://images.oda.com/oppskrifter/cea96f7d-03cc-4bbd-b307-faedd736c430.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xb189a25be456eae67dc58b1c79d840bef6f33fc7",
     "base_servings": 4,
     "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["kylling", "indisk", "rask", "barnevennlig"],
+    "tags": ["oda-favoritt", "kylling", "indisk", "rask", "barnevennlig"],
     "ingredients": [
       { "name": "Kyllingfilet", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
       { "name": "Pitabrød", "quantity": 6, "unit": "stk", "category": "brod" },
@@ -99,7 +99,7 @@
     "image_url": "https://images.oda.com/oppskrifter/f24a223f-b360-4790-b14e-4d6c6271431b.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x350ab23231c5d7833d141b6264677cf74e596b32",
     "base_servings": 4,
     "total_minutes": 25, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["kjøttdeig", "ovn", "rask", "barnevennlig"],
+    "tags": ["oda-favoritt", "kjøttdeig", "ovn", "rask", "barnevennlig"],
     "ingredients": [
       { "name": "Kjøttdeig av storfe", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Potetstappe", "quantity": 500, "unit": "g", "category": "frukt-gront", "note": "Ferdig, fra kjøledisken" },
@@ -130,7 +130,7 @@
     "image_url": "https://images.oda.com/oppskrifter/ca16e933-8fc9-4e80-9501-2daab30cd936.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x56492a053a730afecad112900cff65d979fc663a",
     "base_servings": 4,
     "total_minutes": 30, "active_minutes": 10, "difficulty": "enkel",
-    "tags": ["vegetar", "pasta", "ovn", "barnevennlig"],
+    "tags": ["oda-favoritt", "vegetar", "pasta", "ovn", "barnevennlig"],
     "ingredients": [
       { "name": "Tortellini med vegetarfyll", "quantity": 500, "unit": "g", "category": "meieri", "note": "Fersk, fra kjøledisken" },
       { "name": "Tomatsaus", "quantity": 350, "unit": "g", "category": "torrvarer", "note": "Ferdig pastasaus" },
@@ -155,7 +155,7 @@
     "image_url": "https://images.oda.com/oppskrifter/086ef25a-f19b-42a6-9202-07b0a4743bca.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x2f23d8d597d0c942a07d33330bd7a178729388f9",
     "base_servings": 4,
     "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["kylling", "kremet", "rask", "barnevennlig"],
+    "tags": ["oda-favoritt", "kylling", "kremet", "rask", "barnevennlig"],
     "ingredients": [
       { "name": "Strimlet kylling", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Gnocchi", "quantity": 500, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Ris", "quantity": 3, "unit": "dl" }] },
@@ -185,7 +185,7 @@
     "image_url": "https://images.oda.com/oppskrifter/19704732-94c5-4036-9744-ede535f821bb.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x076f176ccbbb6a8ffa37f0ba7462d30038d59ab5",
     "base_servings": 4,
     "total_minutes": 30, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["svin", "tradisjon", "billig", "barnevennlig"],
+    "tags": ["oda-favoritt", "svin", "tradisjon", "billig", "barnevennlig"],
     "ingredients": [
       { "name": "Poteter", "quantity": 800, "unit": "g", "category": "frukt-gront" },
       { "name": "Kjøttpølse", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
@@ -213,7 +213,7 @@
     "image_url": "https://images.oda.com/oppskrifter/5c87a9be-fdce-4256-8872-ed32916c4563.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xdd48edca821ed62d40345c8c493aaae5fc302b5c",
     "base_servings": 4,
     "total_minutes": 35, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["fisk", "pasta", "sunn", "barnevennlig"],
+    "tags": ["oda-favoritt", "fisk", "pasta", "sunn", "barnevennlig"],
     "ingredients": [
       { "name": "Torskefilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Fusilli", "quantity": 400, "unit": "g", "category": "torrvarer" },
@@ -242,7 +242,7 @@
     "image_url": "https://images.oda.com/oppskrifter/a026cba0-8c36-4094-bc3a-8735da5f2377.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x81f738dd7f85aa5449ed03e239d5cf5d9ae50aad",
     "base_servings": 4,
     "total_minutes": 35, "active_minutes": 25, "difficulty": "enkel",
-    "tags": ["kylling", "pasta", "kremet", "hverdag"],
+    "tags": ["oda-favoritt", "kylling", "pasta", "kremet", "hverdag"],
     "ingredients": [
       { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Bacon", "quantity": 180, "unit": "g", "category": "kjott-fisk" },
@@ -275,7 +275,7 @@
     "image_url": "https://images.oda.com/oppskrifter/8c746307-f796-4f5b-b8d1-0993a75e48a5.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x570e8d80a382ef972455d05ffa8d457fa2bf4aab",
     "base_servings": 4,
     "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["kylling", "pasta", "kremet", "rask"],
+    "tags": ["oda-favoritt", "kylling", "pasta", "kremet", "rask"],
     "ingredients": [
       { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk", "note": "Gjerne ferdig skivet" },
       { "name": "Fersk tagliatelle", "quantity": 400, "unit": "g", "category": "meieri", "alternatives": [{ "name": "Tagliatelle", "quantity": 400, "unit": "g" }] },
@@ -302,7 +302,7 @@
     "image_url": "https://images.oda.com/oppskrifter/1d7a4176-d943-4540-bb0a-71a877bdd568.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xbbe5edfd2053462eed04f7131151986d82a9d196",
     "base_servings": 4,
     "total_minutes": 25, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["fisk", "pasta", "rask"],
+    "tags": ["oda-favoritt", "fisk", "pasta", "rask"],
     "ingredients": [
       { "name": "Laksefilet", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
       { "name": "Spaghetti", "quantity": 400, "unit": "g", "category": "torrvarer" },
@@ -331,7 +331,7 @@
     "image_url": "https://images.oda.com/recipes/b1f513f3-93d8-4c5e-9c92-eaa1f2290646.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x1b6cfe0bbab61f769afeb5061dc9e3a1b1379358",
     "base_servings": 4,
     "total_minutes": 20, "active_minutes": 15, "difficulty": "enkel",
-    "tags": ["svin", "wok", "nudler", "rask"],
+    "tags": ["oda-favoritt", "svin", "wok", "nudler", "rask"],
     "ingredients": [
       { "name": "Strimlet svinekjøtt", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Risnudler", "quantity": 180, "unit": "g", "category": "torrvarer" },
@@ -355,7 +355,7 @@
     "image_url": "https://images.oda.com/recipes/40ecf946-1801-4437-b06f-04beb3c1c028.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x15ca1ac9308cfb0692ddc6d7097fb4dbe840506a",
     "base_servings": 4,
     "total_minutes": 20, "active_minutes": 15, "difficulty": "enkel",
-    "tags": ["fisk", "gryte", "rask"],
+    "tags": ["oda-favoritt", "fisk", "gryte", "rask"],
     "ingredients": [
       { "name": "Laksefilet uten skinn", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
       { "name": "Kokosmelk", "quantity": 1, "unit": "boks", "category": "torrvarer" },
@@ -381,7 +381,7 @@
     "image_url": "https://images.oda.com/oppskrifter/bdd3d98f-e9e9-4163-a157-511f8509a0b9.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x9b84bd35866fb3f8dcf72213541b4d241e1e760a",
     "base_servings": 4,
     "total_minutes": 30, "active_minutes": 20, "difficulty": "enkel",
-    "tags": ["kjøttdeig", "ovn", "fredag"],
+    "tags": ["oda-favoritt", "kjøttdeig", "ovn", "fredag"],
     "ingredients": [
       { "name": "Kjøttdeig av storfe", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Tortillalefser", "quantity": 8, "unit": "stk", "category": "brod", "note": "Store" },
@@ -408,7 +408,7 @@
     "image_url": "https://images.oda.com/recipes/b01baeff-faed-469f-8dcf-9ac2e441f1ae.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xc35edede31a4c6e79a38250f7002082f3c56a92b",
     "base_servings": 4,
     "total_minutes": 20, "active_minutes": 10, "difficulty": "enkel",
-    "tags": ["vegetar", "pasta", "rask"],
+    "tags": ["oda-favoritt", "vegetar", "pasta", "rask"],
     "ingredients": [
       { "name": "Rigatoni", "quantity": 400, "unit": "g", "category": "torrvarer" },
       { "name": "Rød pesto", "quantity": 150, "unit": "g", "category": "torrvarer" },
@@ -430,7 +430,7 @@
     "image_url": "https://images.oda.com/oppskrifter/cffa53eb-2539-4a8d-9de0-d2bb512927d2.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x643acb58c9ed890ebc59a512b8748b6113cd63b6",
     "base_servings": 4,
     "total_minutes": 25, "active_minutes": 15, "difficulty": "enkel",
-    "tags": ["fisk", "suppe", "rask"],
+    "tags": ["oda-favoritt", "fisk", "suppe", "rask"],
     "ingredients": [
       { "name": "Torskefilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
       { "name": "Kokosmelk", "quantity": 1, "unit": "boks", "category": "torrvarer" },

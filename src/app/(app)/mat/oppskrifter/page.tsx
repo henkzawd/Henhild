@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import { listRecipes, type RecipeListItem } from "@/lib/recipes/queries";
+import { ODA_FAVORITE_TAG } from "@/lib/recipes/types";
 import { cn } from "@/lib/utils";
 import { DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { createClient } from "@/lib/supabase/server";
@@ -35,19 +36,24 @@ function sortRecipes(list: RecipeListItem[], sort: SortKey) {
 }
 
 export default async function RecipesPage({ searchParams }: PageProps<"/mat/oppskrifter">) {
-  const { sort: rawSort, enkel } = await searchParams;
+  const { sort: rawSort, enkel, oda } = await searchParams;
   const sort: SortKey = typeof rawSort === "string" && rawSort in SORTS ? (rawSort as SortKey) : "navn";
   const onlyEasy = enkel === "1";
+  const onlyOda = oda === "1";
   const supabase = await createClient();
   const [all, { data: removed }] = await Promise.all([
     listRecipes(),
     supabase.from("recipes").select("id, title").eq("archived", true).order("updated_at", { ascending: false }).limit(30),
   ]);
-  const recipes = sortRecipes(onlyEasy ? all.filter((r) => r.difficulty === "enkel") : all, sort);
-  const href = (s: SortKey, easy: boolean) => {
+  const filtered = all
+    .filter((r) => !onlyEasy || r.difficulty === "enkel")
+    .filter((r) => !onlyOda || r.tags.includes(ODA_FAVORITE_TAG));
+  const recipes = sortRecipes(filtered, sort);
+  const href = (s: SortKey, easy: boolean, odaOnly = onlyOda) => {
     const params = new URLSearchParams();
     if (s !== "navn") params.set("sort", s);
     if (easy) params.set("enkel", "1");
+    if (odaOnly) params.set("oda", "1");
     const q = params.toString();
     return q ? `/mat/oppskrifter?${q}` : "/mat/oppskrifter";
   };
@@ -70,9 +76,14 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
       </div>
       <div className="-mt-2 mb-4 flex items-center justify-between text-sm text-muted-foreground">
         <span>{recipes.length} oppskrifter</span>
-        <Link href={href(sort, !onlyEasy)} className={cn("rounded-full px-3 py-1", onlyEasy ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
-          Bare enkle
-        </Link>
+        <span className="flex gap-2">
+          <Link href={href(sort, onlyEasy, !onlyOda)} className={cn("rounded-full px-3 py-1", onlyOda ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
+            Oda-favoritter
+          </Link>
+          <Link href={href(sort, !onlyEasy)} className={cn("rounded-full px-3 py-1", onlyEasy ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
+            Bare enkle
+          </Link>
+        </span>
       </div>
 
       {recipes.length === 0 ? (
@@ -99,6 +110,9 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
                     {r.difficulty && r.difficulty !== "enkel" && <span>{DIFFICULTY_LABELS[r.difficulty]}</span>}
                     <Stars value={r.stats?.avg_rating ?? null} />
                     {(r.stats?.times_cooked ?? 0) > 0 && <span>Laget {r.stats!.times_cooked}×</span>}
+                    {r.tags.includes(ODA_FAVORITE_TAG) && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">Oda-favoritt</span>
+                    )}
                   </p>
                 </div>
                 {r.priority === "next_week" && (
