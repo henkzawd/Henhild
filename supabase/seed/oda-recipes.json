@@ -1,0 +1,459 @@
+[
+  {
+    "title": "Sesamkylling med ris og brokkolini",
+    "description": "En rask, enkel og barnevennlig rett. Sticky kylling med ris og brokkolini, perfekt på de mest hektiske dagene.",
+    "source_name": "Silje Feiring (Oda)",
+    "source_url": "https://oda.com/no/recipes/3010-silje-feiring-sesamkylling-med-ris-og-brokkolini/",
+    "image_url": "https://images.oda.com/oppskrifter/10b0b5b0-5dd8-4fd0-8d29-e4c0280c4796.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x9c6334ba0af6e26edac9f4530f7d9c1de0a4386c",
+    "base_servings": 4,
+    "total_minutes": 30, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kylling", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Jasminris", "quantity": 2, "unit": "pose", "category": "torrvarer", "note": "Kokeposer" },
+      { "name": "Brokkolini", "quantity": 200, "unit": "g", "category": "frukt-gront", "alternatives": [{ "name": "Brokkoli", "quantity": 1, "unit": "stk" }] },
+      { "name": "Hoisinsaus", "quantity": 1, "unit": "dl", "category": "torrvarer" },
+      { "name": "Ingefær", "quantity": 1, "unit": "stk", "category": "frukt-gront", "note": "Ca. 1 ss revet" },
+      { "name": "Lime", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sesamfrø", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Maisennamel", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Olje til steking", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok risen etter anvisning på pakken.",
+      "Bland hoisin, revet ingefær, limesaft og sesamfrø til en saus. Sett til side.",
+      "Skjær kyllingen i terninger og vend dem i maisennamel, salt og pepper.",
+      "Stek kyllingen gyllen i litt olje på middels høy varme. Hell i sausen og la det småkoke noen minutter til sausen er tykk og sticky.",
+      "Del brokkolinien i biter og kok den 1–2 minutter i risvannet. Sil av.",
+      "Server kyllingen med ris og brokkolini, gjerne med mer sesamfrø på toppen."
+    ]
+  },
+  {
+    "title": "Alt-i-ett pasta med kjøttboller",
+    "description": "Barnevennlig, enkelt og lite oppvask: pasta, tomatsaus og kjøttboller i samme gryte.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2283-oda-alt-i-ett-pasta-med-kjottboller/",
+    "image_url": "https://images.oda.com/oppskrifter/290b9a18-515e-41c6-8261-ee2fab5b6be2.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x26c0aa6180f52cdbfa531653073f9e055a501252",
+    "base_servings": 4,
+    "total_minutes": 30, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["kjøttdeig", "pasta", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kjøttboller", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Fusilli", "quantity": 400, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Fullkornspasta", "quantity": 400, "unit": "g" }] },
+      { "name": "Hakkede tomater", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Tomat", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Vårløk", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true },
+      { "name": "Kjøttbuljong", "quantity": 1, "unit": "terning", "category": "torrvarer" },
+      { "name": "Dijonsennep", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Revet mozzarella", "quantity": 100, "unit": "g", "category": "meieri" },
+      { "name": "Olivenolje", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Hakk løk, tomater og vårløk.",
+      "Fres løken blank i olje i en romslig gryte. Rør inn hakkede tomater, sennep, pasta, tomatbiter og buljongterning, og hell på ca. 7 dl vann så det så vidt dekker pastaen.",
+      "Kok opp, legg på lokk og la det småkoke til pastaen er ferdig. Smak til med salt og pepper. Ha i kjøttbollene de siste minuttene så de blir gjennomvarme.",
+      "Ta gryta av varmen og rør inn revet ost.",
+      "Server toppet med vårløk."
+    ]
+  },
+  {
+    "title": "Tandoorikylling i pita",
+    "description": "Tandoorikrydret kylling med mangodressing i pitabrød. Alle fyller sin egen pita, en middag hele familien liker.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2301-oda-tandoorikylling-i-pita/",
+    "image_url": "https://images.oda.com/oppskrifter/cea96f7d-03cc-4bbd-b307-faedd736c430.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xb189a25be456eae67dc58b1c79d840bef6f33fc7",
+    "base_servings": 4,
+    "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kylling", "indisk", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kyllingfilet", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Pitabrød", "quantity": 6, "unit": "stk", "category": "brod" },
+      { "name": "Tandoorikrydder", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Chilipulver", "quantity": 1, "unit": "ts", "category": "torrvarer", "optional": true, "note": "Kan droppes for barna" },
+      { "name": "Yoghurt naturell", "quantity": 3, "unit": "dl", "category": "meieri" },
+      { "name": "Mango chutney", "quantity": 100, "unit": "g", "category": "torrvarer" },
+      { "name": "Agurk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Rødløk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Hjertesalat", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Koriander", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Olje til steking", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Varm pitabrødene i ovnen etter anvisning på pakken.",
+      "Skjær agurk og rødløk i skiver, og hakk salat og koriander. Sett fram i skåler.",
+      "Del kyllingen i biter, bland med tandoori- og chilikrydder, og stek i olje til den er gjennomstekt.",
+      "Rør yoghurt og mango chutney sammen til en dressing.",
+      "La alle fylle sin egen pita med kylling, grønnsaker og dressing."
+    ]
+  },
+  {
+    "title": "Alt-i-ett panne med kjøttsaus og potetmos",
+    "description": "Kjøttdeig i tomatsaus med potetmos og ost på toppen, gratinert i samme panne. Familievennlig og rask.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2912-oda-alt-i-ett-panne-med-kjottsaus-og-potetmos/",
+    "image_url": "https://images.oda.com/oppskrifter/f24a223f-b360-4790-b14e-4d6c6271431b.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x350ab23231c5d7833d141b6264677cf74e596b32",
+    "base_servings": 4,
+    "total_minutes": 25, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kjøttdeig", "ovn", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Kjøttdeig av storfe", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Potetstappe", "quantity": 500, "unit": "g", "category": "frukt-gront", "note": "Ferdig, fra kjøledisken" },
+      { "name": "Hakkede tomater", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Babyspinat", "quantity": 200, "unit": "g", "category": "frukt-gront" },
+      { "name": "Rømme", "quantity": 1, "unit": "dl", "category": "meieri" },
+      { "name": "Revet ost", "quantity": 100, "unit": "g", "category": "meieri" },
+      { "name": "Fersk oregano", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true, "alternatives": [{ "name": "Tørket oregano", "quantity": 1, "unit": "ts" }] },
+      { "name": "Olje til steking", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Sett ovnen på 230 grader varmluft. Finhakk løken.",
+      "Brun kjøttdeigen i litt olje i en ildfast stekepanne. Tilsett løk og hakket oregano og stek videre i ca. 4 minutter.",
+      "Rør inn hakkede tomater og kok 2–3 minutter. Smak til med salt og pepper, og la spinaten falle sammen i sausen.",
+      "Varm potetstappen i en kjele og rør inn rømmen.",
+      "Lag groper i kjøttsausen og fyll med potetmos (bruk en ildfast form om pannen ikke tåler ovn).",
+      "Strø over ost og gratiner i ovnen i ca. 5 minutter."
+    ]
+  },
+  {
+    "title": "Tortelliniform med mozzarella",
+    "description": "Fem ingredienser og en middag som gjør seg selv i ovnen. Barnevennlig, enkel og vegetar.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/1696-oda-tortelliniform-med-mozzarella/",
+    "image_url": "https://images.oda.com/oppskrifter/ca16e933-8fc9-4e80-9501-2daab30cd936.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x56492a053a730afecad112900cff65d979fc663a",
+    "base_servings": 4,
+    "total_minutes": 30, "active_minutes": 10, "difficulty": "enkel",
+    "tags": ["vegetar", "pasta", "ovn", "barnevennlig"],
+    "ingredients": [
+      { "name": "Tortellini med vegetarfyll", "quantity": 500, "unit": "g", "category": "meieri", "note": "Fersk, fra kjøledisken" },
+      { "name": "Tomatsaus", "quantity": 350, "unit": "g", "category": "torrvarer", "note": "Ferdig pastasaus" },
+      { "name": "Mozzarella", "quantity": 250, "unit": "g", "category": "meieri", "note": "Fersk kule" },
+      { "name": "Cherrytomater", "quantity": 200, "unit": "g", "category": "frukt-gront" },
+      { "name": "Fersk persille", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Sett ovnen på 200 grader.",
+      "Kok tortellinien 2–3 minutter kortere enn det står på pakken.",
+      "Bland tortellini, tomatsaus, hakket persille, salt og pepper. Riv halve mozzarellaen og vend inn. Ha alt i en ildfast form.",
+      "Legg resten av mozzarellaen i skiver og cherrytomater i båter over. Stek ca. 15 minutter til osten er gyllen."
+    ]
+  },
+  {
+    "title": "Rask kylling stroganoff",
+    "description": "Klassikeren med kylling og paprika i stedet for oksekjøtt og sopp. Enkel og familievennlig, servert med gnocchi.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/3004-oda-rask-kylling-stroganoff/",
+    "image_url": "https://images.oda.com/oppskrifter/086ef25a-f19b-42a6-9202-07b0a4743bca.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x2f23d8d597d0c942a07d33330bd7a178729388f9",
+    "base_servings": 4,
+    "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kylling", "kremet", "rask", "barnevennlig"],
+    "ingredients": [
+      { "name": "Strimlet kylling", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Gnocchi", "quantity": 500, "unit": "g", "category": "torrvarer", "alternatives": [{ "name": "Ris", "quantity": 3, "unit": "dl" }] },
+      { "name": "Spisspaprika", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Løk", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Kremfløte", "quantity": 3, "unit": "dl", "category": "meieri" },
+      { "name": "Seterrømme", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Tomatpuré", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Paprikapulver", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Bladpersille", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Olje til steking", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Skjær løken i tynne skiver og brun den lett i olje i 2–3 minutter.",
+      "Ha i paprika i terninger og kyllingstrimler, og stek ca. 2 minutter. Krydre med salt og pepper.",
+      "Rør inn paprikapulver og tomatpuré og la det surre 1–2 minutter. Tilsett fløte og rømme, kok opp og la det småkoke 5–7 minutter.",
+      "Kok gnocchien etter anvisning på pakken imens. Vend inn hakket persille i sausen før servering."
+    ]
+  },
+  {
+    "title": "Brennende kjærlighet",
+    "description": "Klassisk, enkel og barnevennlig: potetmos med stekt bacon, pølse og løk på toppen.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/1984-oda-brennende-kjaerlighet/",
+    "image_url": "https://images.oda.com/oppskrifter/19704732-94c5-4036-9744-ede535f821bb.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x076f176ccbbb6a8ffa37f0ba7462d30038d59ab5",
+    "base_servings": 4,
+    "total_minutes": 30, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["svin", "tradisjon", "billig", "barnevennlig"],
+    "ingredients": [
+      { "name": "Poteter", "quantity": 800, "unit": "g", "category": "frukt-gront" },
+      { "name": "Kjøttpølse", "quantity": 600, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Bacon", "quantity": 200, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Løk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Melk", "quantity": 3, "unit": "dl", "category": "meieri" },
+      { "name": "Smør", "quantity": 2, "unit": "ss", "category": "meieri" },
+      { "name": "Revet ost", "quantity": 100, "unit": "g", "category": "meieri" },
+      { "name": "Fersk persille", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Skrell potetene, del dem i terninger og kok dem møre (15–20 minutter). Skjær bacon og pølse i terninger og finhakk løken.",
+      "Stek baconet gyllent. Ha i pølse og løk og la det surre til løken er blank.",
+      "Mos potetene med smør og melk, gi moset et oppkok og smak til med salt og pepper. Rør inn revet ost.",
+      "Server potetmoset med pølseblandingen på toppen og hakket persille over."
+    ]
+  },
+  {
+    "title": "Pasta med torsk i rød pesto",
+    "description": "Pasta og fisk i ett: torsk og blomkål i en mild saus av soltørkede tomater og paprika. Fin måte å få barna til å spise fisk.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2795-oda-pasta-med-torsk-i-rod-pesto/",
+    "image_url": "https://images.oda.com/oppskrifter/5c87a9be-fdce-4256-8872-ed32916c4563.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xdd48edca821ed62d40345c8c493aaae5fc302b5c",
+    "base_servings": 4,
+    "total_minutes": 35, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["fisk", "pasta", "sunn", "barnevennlig"],
+    "ingredients": [
+      { "name": "Torskefilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Fusilli", "quantity": 400, "unit": "g", "category": "torrvarer" },
+      { "name": "Blomkål", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Soltørkede tomater", "quantity": 150, "unit": "g", "category": "torrvarer", "note": "I olje" },
+      { "name": "Syltet paprika", "quantity": 150, "unit": "g", "category": "torrvarer" },
+      { "name": "Skivede mandler", "quantity": 35, "unit": "g", "category": "torrvarer" },
+      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Harissa", "quantity": 1, "unit": "ts", "category": "torrvarer", "optional": true, "note": "Kan droppes for barna" },
+      { "name": "Fersk persille", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Salt", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok pastaen i godt saltet vann etter anvisning på pakken.",
+      "Kjør soltørkede tomater med oljen, syltet paprika med litt lake, hvitløk og mandler til en glatt saus i en blender eller med stavmikser. Smak til med salt og harissa.",
+      "Skjær blomkålen i så tynne skiver du klarer. Del torsken i terninger og salt den lett.",
+      "Når pastaen har ett minutt igjen, ha i blomkål og torsk. Sil av, ha alt tilbake i kjelen og vend inn sausen.",
+      "Server med hakket persille."
+    ]
+  },
+  {
+    "title": "Pastapanne med kylling, bacon og spinat",
+    "description": "Pasta, kylling, bacon og spinat i kremet saus i én panne. Den mest likte middagsoppskriften på Oda.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2294-oda-pastapanne-med-kylling-bacon-og-spinat/",
+    "image_url": "https://images.oda.com/oppskrifter/a026cba0-8c36-4094-bc3a-8735da5f2377.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x81f738dd7f85aa5449ed03e239d5cf5d9ae50aad",
+    "base_servings": 4,
+    "total_minutes": 35, "active_minutes": 25, "difficulty": "enkel",
+    "tags": ["kylling", "pasta", "kremet", "hverdag"],
+    "ingredients": [
+      { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Bacon", "quantity": 180, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Penne", "quantity": 400, "unit": "g", "category": "torrvarer" },
+      { "name": "Tomat", "quantity": 4, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Babyspinat", "quantity": 100, "unit": "g", "category": "frukt-gront" },
+      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Kremfløte", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Revet mozzarella", "quantity": 150, "unit": "g", "category": "meieri" },
+      { "name": "Paprikapulver", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Tørket oregano", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Chiliflak", "quantity": 1, "unit": "ts", "category": "torrvarer", "optional": true },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok pastaen. Skjær tomatene i terninger og finhakk hvitløken.",
+      "Stek baconet sprøtt, del det i biter og sett til side.",
+      "Krydre kyllingfiletene med salt, pepper, paprikapulver og oregano. Hell av det meste av baconfettet og stek kyllingen gjennom. Skjær den i skiver.",
+      "Ha kyllingen tilbake i pannen med tomat, spinat, hvitløk og halvparten av baconet.",
+      "Hell i fløten og kok noen minutter. Rør inn osten og la det putre 2–3 minutter på lav varme. Vend inn pastaen.",
+      "Server med resten av baconet og chiliflak på toppen."
+    ]
+  },
+  {
+    "title": "Rask kremet kyllingpanne med parmesan og pasta",
+    "description": "Kyllingskiver i kremet parmesansaus med spinat, servert med fersk pasta. Bare seks ingredienser.",
+    "source_name": "Silje Feiring (Oda)",
+    "source_url": "https://oda.com/no/recipes/3788-silje-feiring-rask-kremet-kyllingpanne-med-parmesan-og-pasta/",
+    "image_url": "https://images.oda.com/oppskrifter/8c746307-f796-4f5b-b8d1-0993a75e48a5.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x570e8d80a382ef972455d05ffa8d457fa2bf4aab",
+    "base_servings": 4,
+    "total_minutes": 20, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kylling", "pasta", "kremet", "rask"],
+    "ingredients": [
+      { "name": "Kyllingfilet", "quantity": 400, "unit": "g", "category": "kjott-fisk", "note": "Gjerne ferdig skivet" },
+      { "name": "Fersk tagliatelle", "quantity": 400, "unit": "g", "category": "meieri", "alternatives": [{ "name": "Tagliatelle", "quantity": 400, "unit": "g" }] },
+      { "name": "Kremfløte", "quantity": 3, "unit": "dl", "category": "meieri" },
+      { "name": "Parmesan", "quantity": 80, "unit": "g", "category": "meieri" },
+      { "name": "Babyspinat", "quantity": 100, "unit": "g", "category": "frukt-gront" },
+      { "name": "Paprikapulver", "quantity": 2, "unit": "ts", "category": "torrvarer" },
+      { "name": "Olje til steking", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok pastaen i godt saltet vann.",
+      "Krydre kyllingskivene med salt, pepper og paprikapulver, og stek dem 1–2 minutter på hver side i litt olje. Ta dem ut.",
+      "Skru ned varmen, ha fløte og revet parmesan i samme panne og la det småkoke til sausen tykner litt. La spinaten falle sammen i sausen og smak til.",
+      "Legg kyllingen tilbake, øs over saus og server med pastaen."
+    ]
+  },
+  {
+    "title": "Laks med basilikum og kremet brokkolipasta",
+    "description": "Stekt laks med lime og basilikum, servert med kremet pasta med brokkoli og parmesan.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2843-oda-laks-med-basilikum-og-kremet-brokkolipasta/",
+    "image_url": "https://images.oda.com/oppskrifter/1d7a4176-d943-4540-bb0a-71a877bdd568.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xbbe5edfd2053462eed04f7131151986d82a9d196",
+    "base_servings": 4,
+    "total_minutes": 25, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["fisk", "pasta", "rask"],
+    "ingredients": [
+      { "name": "Laksefilet", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Spaghetti", "quantity": 400, "unit": "g", "category": "torrvarer" },
+      { "name": "Brokkoliris", "quantity": 200, "unit": "g", "category": "frukt-gront", "alternatives": [{ "name": "Brokkoli", "quantity": 1, "unit": "stk", "note": "Finhakket" }] },
+      { "name": "Crème fraîche", "quantity": 2, "unit": "dl", "category": "meieri" },
+      { "name": "Parmesan", "quantity": 50, "unit": "g", "category": "meieri" },
+      { "name": "Fersk basilikum", "quantity": 1, "unit": "potte", "category": "frukt-gront" },
+      { "name": "Lime", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Olje til steking", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok pastaen i godt saltet vann, og ha i brokkoliris det siste halve minuttet. Sil av, men ta vare på ca. 1 dl kokevann.",
+      "Rør crème fraîche, hakket basilikum, revet limeskall og parmesan sammen i kjelen. Spe med kokevann til en jevn saus, smak til og vend inn pastaen.",
+      "Del laksen i fire, krydre med salt og pepper og legg den med skinnsiden ned i en kald panne med litt olje. Skru på høy varme og stek ca. 2 minutter.",
+      "Snu laksen og trekk pannen av varmen. Strø over limeskall og basilikum og øs over stekeoljen.",
+      "Server laksen på pastaen."
+    ]
+  },
+  {
+    "title": "Rask wok med svin og risnudler",
+    "description": "Svinestrimler, grønnkålmiks og risnudler med ferdig woksaus. En komplett middag på 20 minutter.",
+    "source_name": "Silje Feiring (Oda)",
+    "source_url": "https://oda.com/no/recipes/3618-silje-feiring-rask-wok-med-svin-og-risnudler/",
+    "image_url": "https://images.oda.com/recipes/b1f513f3-93d8-4c5e-9c92-eaa1f2290646.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x1b6cfe0bbab61f769afeb5061dc9e3a1b1379358",
+    "base_servings": 4,
+    "total_minutes": 20, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["svin", "wok", "nudler", "rask"],
+    "ingredients": [
+      { "name": "Strimlet svinekjøtt", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Risnudler", "quantity": 180, "unit": "g", "category": "torrvarer" },
+      { "name": "Grønnkålmiks", "quantity": 250, "unit": "g", "category": "frukt-gront", "alternatives": [{ "name": "Wokgrønnsaker", "quantity": 250, "unit": "g" }] },
+      { "name": "Hoisin woksaus", "quantity": 120, "unit": "g", "category": "torrvarer" },
+      { "name": "Cashewnøtter", "quantity": 55, "unit": "g", "category": "torrvarer", "optional": true },
+      { "name": "Olje til steking", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Stek kjøttet gyllent i litt olje i en wok eller dyp panne på middels høy varme.",
+      "Kok nudlene etter anvisning på pakken.",
+      "Ha grønnkålmiksen i pannen når kjøttet er gjennomstekt, fres litt og rør inn woksausen.",
+      "Vend inn nudlene (eller server dem ved siden av) og strø over cashewnøtter."
+    ]
+  },
+  {
+    "title": "Rask kremet kokoscurry med laks",
+    "description": "Superrask laksecurry med kokosmelk og rød karri, servert med ris og basilikum.",
+    "source_name": "Silje Feiring (Oda)",
+    "source_url": "https://oda.com/no/recipes/4210-silje-feiring-rask-kremet-kokoscurry-med-laks/",
+    "image_url": "https://images.oda.com/recipes/40ecf946-1801-4437-b06f-04beb3c1c028.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x15ca1ac9308cfb0692ddc6d7097fb4dbe840506a",
+    "base_servings": 4,
+    "total_minutes": 20, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["fisk", "gryte", "rask"],
+    "ingredients": [
+      { "name": "Laksefilet uten skinn", "quantity": 500, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Kokosmelk", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Rød karripasta", "quantity": 2, "unit": "ss", "category": "torrvarer", "note": "Bruk mindre for barna" },
+      { "name": "Ris", "quantity": 250, "unit": "g", "category": "torrvarer" },
+      { "name": "Fersk basilikum", "quantity": 1, "unit": "potte", "category": "frukt-gront" },
+      { "name": "Sitron", "quantity": 0.25, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Olje til steking", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" },
+      { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok risen. Krydre laksen med salt og pepper og stek den ca. 2 minutter på hver side i litt olje. Ta den ut.",
+      "Fres karripastaen raskt i stekeoljen. Hell i kokosmelk, kok opp og la det koke ca. 2 minutter til det tykner. Skru ned varmen, rør inn basilikum og litt sitronsaft.",
+      "Legg laksen tilbake, øs saus over og la det stå et par minutter før servering med ris."
+    ]
+  },
+  {
+    "title": "Enchiladas med kjøttdeig",
+    "description": "Tortillalefser med krydret kjøttdeigfyll, gratinert med ost i ovnen. Toppes med avokado, rømme og koriander.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2428-oda-enchiladas-med-kjottdeig/",
+    "image_url": "https://images.oda.com/oppskrifter/bdd3d98f-e9e9-4163-a157-511f8509a0b9.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x9b84bd35866fb3f8dcf72213541b4d241e1e760a",
+    "base_servings": 4,
+    "total_minutes": 30, "active_minutes": 20, "difficulty": "enkel",
+    "tags": ["kjøttdeig", "ovn", "fredag"],
+    "ingredients": [
+      { "name": "Kjøttdeig av storfe", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Tortillalefser", "quantity": 8, "unit": "stk", "category": "brod", "note": "Store" },
+      { "name": "Tacokrydder", "quantity": 1, "unit": "pose", "category": "torrvarer" },
+      { "name": "Hakkede tomater", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Revet ost", "quantity": 200, "unit": "g", "category": "meieri" },
+      { "name": "Avokado", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Rømme", "quantity": 1, "unit": "dl", "category": "meieri" },
+      { "name": "Grønn chili", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true },
+      { "name": "Koriander", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": [
+      "Sett ovnen på 200 grader.",
+      "Stek kjøttdeigen med tacokrydder og vann etter anvisning på posen. Rør inn hakkede tomater.",
+      "Fordel kjøttdeig og litt ost på lefsene, rull dem sammen og legg dem i en ildfast form. Strø over resten av osten og stek ca. 10 minutter til osten er gyllen.",
+      "Topp med avokado, chili, koriander og rømme rett før servering."
+    ]
+  },
+  {
+    "title": "Rask pasta med rød pesto og mozzarella",
+    "description": "Fire ingredienser og ferdig på 15 minutter: pasta med rød pesto, fersk mozzarella og basilikum. Vegetar.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/4211-oda-rask-pasta-med-rod-pesto-og-mozzarella/",
+    "image_url": "https://images.oda.com/recipes/b01baeff-faed-469f-8dcf-9ac2e441f1ae.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0xc35edede31a4c6e79a38250f7002082f3c56a92b",
+    "base_servings": 4,
+    "total_minutes": 20, "active_minutes": 10, "difficulty": "enkel",
+    "tags": ["vegetar", "pasta", "rask"],
+    "ingredients": [
+      { "name": "Rigatoni", "quantity": 400, "unit": "g", "category": "torrvarer" },
+      { "name": "Rød pesto", "quantity": 150, "unit": "g", "category": "torrvarer" },
+      { "name": "Mozzarella", "quantity": 250, "unit": "g", "category": "meieri", "note": "Fersk kule" },
+      { "name": "Fersk basilikum", "quantity": 1, "unit": "potte", "category": "frukt-gront" },
+      { "name": "Chiliflak", "category": "torrvarer", "optional": true }
+    ],
+    "steps": [
+      "Kok pastaen i godt saltet vann. Ta vare på ca. 1 dl kokevann.",
+      "Ha pastaen tilbake i kjelen med rød pesto og litt kokevann, og rør til det blir kremet.",
+      "Topp med revet mozzarella, basilikum og eventuelt chiliflak."
+    ]
+  },
+  {
+    "title": "Thaisuppe med torsk",
+    "description": "Frisk og fyldig suppe med kokosmelk, rød karri, sitrongress og torsk. Servert med ris.",
+    "source_name": "Oda",
+    "source_url": "https://oda.com/no/recipes/2885-oda-thaisuppe-med-torsk/",
+    "image_url": "https://images.oda.com/oppskrifter/cffa53eb-2539-4a8d-9de0-d2bb512927d2.jpg?fit=bounds&format=auto&optimize=medium&width=1000&s=0x643acb58c9ed890ebc59a512b8748b6113cd63b6",
+    "base_servings": 4,
+    "total_minutes": 25, "active_minutes": 15, "difficulty": "enkel",
+    "tags": ["fisk", "suppe", "rask"],
+    "ingredients": [
+      { "name": "Torskefilet", "quantity": 400, "unit": "g", "category": "kjott-fisk" },
+      { "name": "Kokosmelk", "quantity": 1, "unit": "boks", "category": "torrvarer" },
+      { "name": "Rød karripasta", "quantity": 2, "unit": "ss", "category": "torrvarer", "note": "Bruk mindre for barna" },
+      { "name": "Østerssaus", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Kyllingbuljong", "quantity": 2, "unit": "terning", "category": "torrvarer" },
+      { "name": "Sjampinjong", "quantity": 250, "unit": "g", "category": "frukt-gront" },
+      { "name": "Sitrongress", "quantity": 2, "unit": "stilk", "category": "frukt-gront" },
+      { "name": "Ingefær", "quantity": 1, "unit": "stk", "category": "frukt-gront", "note": "Ca. 2 ss i skiver" },
+      { "name": "Vårløk", "quantity": 4, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Lime", "quantity": 1.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Rød chili", "quantity": 1, "unit": "stk", "category": "frukt-gront", "optional": true },
+      { "name": "Koriander", "quantity": 1, "unit": "potte", "category": "frukt-gront", "optional": true },
+      { "name": "Jasminris", "quantity": 2, "unit": "pose", "category": "torrvarer", "note": "Kokeposer" },
+      { "name": "Salt", "category": "torrvarer" }
+    ],
+    "steps": [
+      "Kok risen.",
+      "Skjær ingefær i skiver, finhakk chili og riv limeskall. Del sitrongresset på langs og bank det lett med baksiden av en kniv. Ha alt i en stor kjele.",
+      "Tilsett 4 dl vann, buljongterninger, karripasta, østerssaus og kokosmelk. Kok opp og la det putre ca. 10 minutter.",
+      "Skjær torsken i terninger på ca. 2 cm, soppen i skiver og vårløken fint. Ha alt i kjelen, skru ned varmen og la det trekke ca. 3 minutter.",
+      "Ta ut sitrongresset, rør inn koriander og smak til med salt og limesaft.",
+      "Server med ris."
+    ]
+  }
+]
