@@ -41,8 +41,25 @@ function decode(text: string) {
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => safeChar(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => safeChar(parseInt(n, 16)))
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function safeChar(code: number) {
+  return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : " ";
+}
+
+/** Template text some blogs leave in their recipe data, e.g. "recipe_description". */
+function isPlaceholder(text: string) {
+  return !text || /^[a-z]+(_[a-z]+)+$/i.test(text) || /^\{\{.*\}\}$/.test(text);
+}
+
+/** "ONE POT-PASTA MED SALSICCIA" → "One pot-pasta med salsiccia". */
+export function tidyTitle(title: string) {
+  const t = title.trim();
+  return /\p{Lu}/u.test(t) && t === t.toUpperCase() ? t.charAt(0) + t.slice(1).toLowerCase() : t;
 }
 
 function toSteps(instructions: unknown): string[] {
@@ -101,10 +118,12 @@ export function extractRecipeFromHtml(html: string, url: string): ImportedRecipe
         return { ...p, category: categorize(p.name) };
       });
 
+    const description = typeof r.description === "string" ? decode(r.description).slice(0, 400) : "";
+    const title = decode(String(r.name ?? ""));
     return {
-      title: decode(String(r.name ?? "Uten navn")),
-      description: typeof r.description === "string" ? decode(r.description).slice(0, 400) : null,
-      image_url: typeof imageUrl === "string" ? imageUrl : null,
+      title: isPlaceholder(title) ? "" : tidyTitle(title),
+      description: isPlaceholder(description) ? null : description,
+      image_url: typeof imageUrl === "string" ? imageUrl : metaImage(html),
       source_url: url,
       source_name: typeof publisher === "string" ? publisher : new URL(url).hostname.replace(/^www\./, ""),
       base_servings: yieldToServings(r.recipeYield),
@@ -113,11 +132,51 @@ export function extractRecipeFromHtml(html: string, url: string): ImportedRecipe
         ((durationToMinutes(r.prepTime) ?? 0) + (durationToMinutes(r.cookTime) ?? 0) || null),
       // Preparation time is the closest thing recipe sites publish to hands-on time.
       active_minutes: durationToMinutes(r.prepTime),
-      steps: toSteps(r.recipeInstructions),
-      ingredients,
+      steps: toSteps(r.recipeInstructions).filter((step) => !isPlaceholder(step)),
+      ingredients: ingredients.filter((i) => !isPlaceholder(i.name)),
     };
   }
   return null;
+}
+
+/** Whether a recipe read from the page's data has what the app needs; otherwise Claude reads the page. */
+export function isComplete(r: ImportedRecipe | null): boolean {
+  return Boolean(r && r.title && r.ingredients.length > 0);
+}
+
+export function metaImage(html: string) {
+  const m =
+    html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ??
+    html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  return m && /^https?:\/\//.test(m[1]) ? decode(m[1]) : null;
+}
+
+/** The page's title, from og:title or <title>. */
+export function pageTitle(html: string) {
+  const m =
+    html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ??
+    html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  return m ? decode(m[1]) : null;
+}
+
+/**
+ * The readable text of a page, with line breaks where blocks end, for Claude to read a recipe from.
+ * Scripts, styles and menus are left out. Kept short so it stays cheap.
+ */
+export function pageText(html: string, maxChars = 60_000) {
+  const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html;
+  const text = body
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript|svg|iframe|template|nav|footer|select)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/\s+/g, " ")
+    .replace(/<li\b[^>]*>/gi, "\n- ")
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article|header|ul|ol|table|blockquote)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .split("\n")
+    .map((line) => decode(line))
+    .filter((line) => line && line !== "-")
+    .join("\n");
+  return text.slice(0, maxChars);
 }
 
 /** Only public http(s) addresses; blocks localhost and private network ranges. */

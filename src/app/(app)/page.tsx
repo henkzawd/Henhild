@@ -17,6 +17,9 @@ import { hasAnthropicKey } from "@/lib/ai/config";
 import { loadRunningLow } from "@/lib/shopping/running-low-server";
 import { RunningLowList } from "./handleliste/snart-tomt/running-low-list";
 
+// The text box can ask Claude and fetch recipe pages.
+export const maxDuration = 120;
+
 export default async function TodayPage() {
   const profile = await requireProfile();
   const firstName = profile.display_name.split(" ")[0];

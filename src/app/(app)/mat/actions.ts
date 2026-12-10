@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { mondayOf } from "@/lib/dates";
-import { extractRecipeFromHtml, isSafePublicUrl } from "@/lib/recipes/import";
+import { ImportFailed, importRecipe } from "@/lib/recipes/import-server";
 import { parseIngredientLine } from "@/lib/recipes/parse-ingredient";
 import { categorize } from "@/lib/shopping/categorize";
 import Anthropic from "@anthropic-ai/sdk";
@@ -154,29 +154,17 @@ async function insertRecipe(data: {
 }
 
 export async function importRecipeFromUrl(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  await requireProfile();
+  const profile = await requireProfile();
   const url = String(form.get("url") ?? "").trim();
-  if (!isSafePublicUrl(url)) return { ok: false, error: "Lim inn en hel nettadresse som starter med https://" };
-
-  let html: string;
+  let id: string;
   try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; 3skift-recipe-import)", Accept: "text/html" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return { ok: false, error: `Siden svarte ikke (${res.status}).` };
-    html = (await res.text()).slice(0, 3_000_000);
-  } catch {
-    return { ok: false, error: "Fikk ikke hentet siden. Sjekk lenken og prøv igjen." };
+    ({ id } = await importRecipe(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, url));
+  } catch (err) {
+    if (err instanceof ImportFailed || err instanceof AiUnavailable) return { ok: false, error: err.message };
+    if (err instanceof Anthropic.APIError) return { ok: false, error: "Claude svarte ikke. Prøv igjen om litt." };
+    throw err;
   }
-
-  const recipe = extractRecipeFromHtml(html, url);
-  if (!recipe) {
-    return { ok: false, error: "Fant ingen oppskrift på siden. Du kan skrive den inn selv nedenfor." };
-  }
-  const id = await insertRecipe(recipe);
-  if (!id) return { ok: false, error: "Kunne ikke lagre oppskriften." };
+  revalidatePath("/mat", "layout");
   redirect(`/mat/oppskrifter/${id}`);
 }
 

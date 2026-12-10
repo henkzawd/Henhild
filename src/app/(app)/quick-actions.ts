@@ -6,7 +6,7 @@ import { requireProfile } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiUnavailable } from "@/lib/ai/run";
-import { quickAdd, type FollowUp, type QuickAnswer, type QuickQuestion, type SaveOrder } from "@/lib/ai/quick";
+import { addRecipeFromLink, quickAdd, type FollowUp, type QuickAnswer, type QuickQuestion, type SaveOrder } from "@/lib/ai/quick";
 import { QUICK_ORDER_COLUMNS, scaleLines, type QuickOrder } from "@/lib/shopping/quick-orders";
 import { callTool } from "@/lib/mcp/tools";
 import { undoQuick } from "@/lib/quick/undo";
@@ -23,6 +23,16 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
   if (!input) return { ok: false, error: "Skriv noe først." };
   const admin = createAdminClient();
   const ctx = { householdId: profile.household_id, userId: profile.id, firstName: profile.display_name.split(" ")[0] };
+
+  // "legg til oppskrift https://…": straight to the recipes, without asking Claude what is meant.
+  const links = input.match(/https?:\/\/\S+/g) ?? [];
+  if (links.length === 1 && /oppskrift/i.test(input) && input.replace(links[0], "").trim().split(/\s+/).length <= 6) {
+    const message = await addRecipeFromLink(admin, ctx, links[0].replace(/[.,;:!?)»"']+$/, ""));
+    const sentence = `${message.charAt(0).toUpperCase()}${message.slice(1)}.`;
+    if (message.startsWith("klarte ikke")) return { ok: false, error: sentence };
+    revalidatePath("/", "layout");
+    return { ok: true, message: sentence };
+  }
 
   let done: string[];
   let followUp: FollowUp | null = null;

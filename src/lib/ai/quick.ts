@@ -18,6 +18,7 @@ import {
   swapDinner,
 } from "@/lib/quick/changes";
 import { saveUndo, takeSnapshot } from "@/lib/quick/undo";
+import { ImportFailed, importRecipe } from "@/lib/recipes/import-server";
 import { AI_MODEL_LIGHT } from "./config";
 import { AiUnavailable, aiSession } from "./run";
 
@@ -33,6 +34,7 @@ const Schema = z.object({
     }),
   ),
   onsker: z.array(z.string()).describe("Større ting de vurderer å kjøpe, f.eks. «robotstøvsuger»"),
+  oppskrifter: z.array(z.string()).describe("Lenker (https://…) til oppskrifter som skal legges til blant oppskriftene, nøyaktig slik de står"),
   faste: z.array(
     z.object({
       navn: z.string().describe("F.eks. «Grønn smoothie», «Bananpannekaker»"),
@@ -158,6 +160,8 @@ De kan også fjerne og bytte ting. Bruk id-er og datoer fra oversikten under, og
 - «fjern julebord fredag», «D&D er avlyst» → fjern_avtaler med nøyaktig dato og tittel. Appen skjuler den bare i appen; selve kalenderen endres ikke.
 - «bytt» om en avtale (f.eks. «julebordet er flyttet til lørdag») kan ikke gjøres her: fjern den gamle, og nevn ikke noe mer.
 
+Lenker til oppskrifter («legg til oppskrift https://…», «lagre denne: https://…», en lenke til en matblogg) → oppskrifter. Lenker til ting de vil kjøpe er ønsker.
+
 Planer de forteller om («jeg er på julebord fredag», «Kari er bortreist til søndag») → nye_avtaler. De lagres bare i appen og brukes når middager planlegges.
 
 Spør de om noe («hva er til middag i morgen?», «hva mangler til tacoen?», «hvor mye har vi brukt på mat?»), svar i «svar» ut fra oversikten.
@@ -189,7 +193,8 @@ ${extra}`,
   if (out.sporsmal.length && !answers.length) return { questions: out.sporsmal.slice(0, 3) };
 
   // A copy of how things are now, so the change can be undone. Not needed when they only asked something.
-  const changes = Object.entries(out).some(([k, v]) => k !== "svar" && k !== "sporsmal" && Array.isArray(v) && v.length > 0);
+  // New recipes are not part of the undo; they can be removed from the recipe itself.
+  const changes = Object.entries(out).some(([k, v]) => !["svar", "sporsmal", "oppskrifter"].includes(k) && Array.isArray(v) && v.length > 0);
   const snapshot = changes ? await takeSnapshot(admin, ctx.householdId, today) : null;
 
   const toolCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
@@ -292,6 +297,10 @@ ${extra}`,
       }
     }
   }
+  for (const url of out.oppskrifter.slice(0, 3)) {
+    const res = await addRecipeFromLink(admin, ctx, url);
+    done.push(res);
+  }
   const firsts = (people ?? []).map((p) => ({ id: p.id as string, first: (p.display_name as string).split(" ")[0] }));
   for (const e of out.nye_avtaler) {
     const res = await addLocalEvent(changeCtx, facts, e, firsts, ctx.firstName);
@@ -314,6 +323,20 @@ ${extra}`,
 
   const undoId = snapshot && done.length ? await saveUndo(admin, ctx, snapshot, done.join(", ")) : null;
   return { done, followUp, answer: out.svar?.trim() || null, undoId };
+}
+
+/** Saves a recipe from a link and says how it went, in words for the box. */
+export async function addRecipeFromLink(admin: SupabaseClient, ctx: { householdId: string; userId: string }, url: string) {
+  try {
+    const recipe = await importRecipe(admin, ctx, url.trim().replace(/[.,;:!?)»"']+$/, ""));
+    return `la til oppskriften «${recipe.title}» under Mat → Oppskrifter`;
+  } catch (err) {
+    if (err instanceof ImportFailed || err instanceof AiUnavailable) {
+      const reason = err.message.split(/\.\s/)[0].replace(/\.$/, "");
+      return `klarte ikke å legge til oppskriften (${reason.charAt(0).toLowerCase()}${reason.slice(1)})`;
+    }
+    return "klarte ikke å legge til oppskriften akkurat nå";
+  }
 }
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
