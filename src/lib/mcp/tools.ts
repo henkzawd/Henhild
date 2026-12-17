@@ -13,6 +13,8 @@ import { householdEvents } from "@/lib/calendar/server";
 import { isBilling, monthlyAmount, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Billing, type Subscription } from "@/lib/subscriptions";
 import { DATE, int, log, parseWhen, str, ToolError, type McpContext, type Tool } from "./common";
 import { CHANGE_TOOLS } from "./change-tools";
+import { INGREDIENT_COLUMNS, RECIPE_COLUMNS, recipeOut, type IngredientRow, type RecipeRow } from "./recipe-edit";
+import { recipeDetail, RECIPE_TOOLS } from "./recipe-tools";
 
 export { parseWhen, ToolError };
 export type { McpContext };
@@ -274,49 +276,41 @@ export const TOOLS: Tool[] = [
   {
     name: "hent_oppskrifter",
     description:
-      "Henter familiens oppskrifter med tid (total og aktiv), vanskelighetsgrad, karakter (1–5), hvor ofte og når de sist ble laget, om de er prioritert neste uke, og ingrediensene. Bruk dette når du lager ukesmeny: velg retter som deler ingredienser, og varier.",
+      "Henter familiens oppskrifter med tid (total og aktiv), vanskelighetsgrad, karakter (1–5), hvor ofte og når de sist ble laget, om de er prioritert neste uke, " +
+      "porsjoner (voksne + barn), kilde og ingredienser med mengde og enhet. Bruk dette når du lager ukesmeny: velg retter som deler ingredienser, og varier. " +
+      "Med id får du hele oppskriften, også fremgangsmåten og siste endringsnotat. Hent alltid med id før du bruker endre_oppskrift.",
     inputSchema: {
       type: "object",
       properties: {
+        id: { type: "string", description: "Hent én oppskrift med alt, også fremgangsmåten." },
         sok: { type: "string", description: "Del av navnet eller en merkelapp, f.eks. «fisk»." },
         maks_aktiv_tid: { type: "integer", description: "Bare retter med høyst så mange minutter aktiv tid." },
         bare_enkle: { type: "boolean" },
       },
     },
     run: async (ctx, args) => {
+      const id = str(args.id);
+      if (id) {
+        const recipe = await recipeDetail(ctx, id);
+        if (!recipe) throw new ToolError("Fant ikke oppskriften. Bruk id fra hent_oppskrifter uten id.");
+        return recipe;
+      }
       const [{ data: recipes }, { data: stats }, { data: ings }] = await Promise.all([
-        ctx.admin
-          .from("recipes")
-          .select("id, title, description, total_minutes, active_minutes, difficulty, tags, priority")
-          .eq("household_id", ctx.householdId)
-          .eq("archived", false)
-          .order("title"),
+        ctx.admin.from("recipes").select(RECIPE_COLUMNS).eq("household_id", ctx.householdId).eq("archived", false).order("title"),
         ctx.admin.from("recipe_stats").select("*").eq("household_id", ctx.householdId),
-        ctx.admin.from("recipe_ingredients").select("recipe_id, name, optional").eq("household_id", ctx.householdId),
+        ctx.admin.from("recipe_ingredients").select(INGREDIENT_COLUMNS).eq("household_id", ctx.householdId).order("position"),
       ]);
       const search = str(args.sok)?.toLowerCase();
       const maxActive = int(args.maks_aktiv_tid);
-      return (recipes ?? [])
+      const byRecipe = new Map<string, IngredientRow[]>();
+      for (const i of (ings ?? []) as (IngredientRow & { recipe_id: string })[]) {
+        byRecipe.set(i.recipe_id, [...(byRecipe.get(i.recipe_id) ?? []), i]);
+      }
+      return ((recipes ?? []) as RecipeRow[])
         .filter((r) => !search || r.title.toLowerCase().includes(search) || (r.tags as string[]).some((t) => t.includes(search)))
         .filter((r) => maxActive === null || (r.active_minutes ?? r.total_minutes ?? 999) <= maxActive)
         .filter((r) => !args.bare_enkle || r.difficulty === "enkel")
-        .map((r) => {
-          const s = (stats ?? []).find((x) => x.recipe_id === r.id);
-          return {
-            id: r.id,
-            tittel: r.title,
-            beskrivelse: r.description,
-            total_min: r.total_minutes,
-            aktiv_min: r.active_minutes,
-            vanskelighet: r.difficulty,
-            merkelapper: r.tags,
-            prioritert_neste_uke: r.priority === "next_week",
-            karakter: s?.avg_rating ?? null,
-            laget_antall: s?.times_cooked ?? 0,
-            sist_laget: s?.last_cooked_on ?? null,
-            ingredienser: (ings ?? []).filter((i) => i.recipe_id === r.id && !i.optional).map((i) => i.name),
-          };
-        });
+        .map((r) => recipeOut(r, byRecipe.get(r.id) ?? [], (stats ?? []).find((x) => x.recipe_id === r.id), false));
     },
   },
   {
@@ -657,6 +651,7 @@ export const TOOLS: Tool[] = [
     },
   },
   ...CHANGE_TOOLS,
+  ...RECIPE_TOOLS,
 ];
 
 export async function callTool(ctx: McpContext, name: string, args: Json) {

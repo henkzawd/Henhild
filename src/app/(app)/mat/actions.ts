@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
-import { mondayOf } from "@/lib/dates";
+import { mondayOf, todayInOslo } from "@/lib/dates";
 import { ImportFailed, importRecipe } from "@/lib/recipes/import-server";
 import { parseIngredientLine } from "@/lib/recipes/parse-ingredient";
 import { categorize } from "@/lib/shopping/categorize";
@@ -13,7 +13,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { proposeMenu } from "@/lib/ai/menu";
 import { AiUnavailable } from "@/lib/ai/run";
 import { eveningEvents } from "@/lib/calendar/server";
-import { syncMenuToList } from "@/lib/shopping/server";
+import { refreshMenusUsingRecipe, syncMenuToList } from "@/lib/shopping/server";
+import { restoreRecipeVersion } from "@/lib/recipes/versions";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -58,6 +59,22 @@ export async function setPriority(recipeId: string, nextWeek: boolean): Promise<
   if (error) return { ok: false, error: "Kunne ikke lagre. Prøv igjen." };
   revalidatePath("/mat", "layout");
   return { ok: true, message: nextWeek ? "Prioriteres i neste ukesmeny" : "Ikke lenger prioritert" };
+}
+
+/** "Angre endringen": puts the recipe back as it was before the latest change (the undo is saved in the history too). */
+export async function undoRecipeChange(versionId: string): Promise<ActionResult> {
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const res = await restoreRecipeVersion(supabase, versionId, {
+    householdId: profile.household_id,
+    author: profile.display_name.split(" ")[0] || "Appen",
+    source: "app",
+  });
+  if (!res) return { ok: false, error: "Kunne ikke angre. Prøv igjen." };
+  await logActivity("restored_recipe", "recipe", res.recipeId, { version_id: versionId });
+  if (await refreshMenusUsingRecipe(supabase, res.recipeId, mondayOf(todayInOslo())).catch(() => false)) revalidatePath("/handleliste");
+  revalidatePath("/mat", "layout");
+  return { ok: true, message: "Endringen er angret" };
 }
 
 /** Puts a recipe on a given day; creates the week's menu if it does not exist. */

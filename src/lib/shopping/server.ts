@@ -87,6 +87,29 @@ export async function syncMenuToList(
 }
 
 /**
+ * After a recipe changes: approved menus from this week on that use it get their shopping list made again.
+ * Returns whether any list was touched.
+ */
+export async function refreshMenusUsingRecipe(
+  supabase: SupabaseClient,
+  recipeId: string,
+  fromDate: string,
+  source: "menu" | "claude" = "menu",
+  householdId?: string,
+) {
+  let query = supabase.from("meal_plan_entries").select("plan_id, plan:meal_plans(status)").eq("recipe_id", recipeId).gte("date", fromDate);
+  if (householdId) query = query.eq("household_id", householdId);
+  const { data } = await query;
+  const plans = new Set(
+    ((data ?? []) as unknown as { plan_id: string; plan: { status: string } | null }[])
+      .filter((e) => e.plan?.status === "approved")
+      .map((e) => e.plan_id),
+  );
+  for (const planId of plans) await syncMenuToList(supabase, planId, source, householdId);
+  return plans.size > 0;
+}
+
+/**
  * From the purchase log: autocomplete (everything bought the last year, most frequent first)
  * and "Legg til igjen" (bought the last 30 days, most frequent first).
  */

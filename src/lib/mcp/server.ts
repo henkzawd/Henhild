@@ -26,7 +26,7 @@ async function authenticate(token: string | null): Promise<McpContext | null> {
 }
 
 const INSTRUCTIONS = `3. skift er familiens app for middag, handleliste, oppgaver, kalender, ønskeliste og abonnementer (Oslo, norsk tid).
-Svar på norsk. Mengder i oppskrifter gjelder 2 voksne + 1 barn. Alt du skriver logges som «Claude».
+Svar på norsk. Mengder i oppskrifter gjelder porsjonene oppskriften oppgir (vanligvis 2 voksne + 1 barn). Alt du skriver logges som «Claude».
 Ukesmeny: hent oppskrifter, velg retter som deler ingredienser, varier mellom fisk, kjøtt og vegetar, ta hensyn til
 karakterer og hva som er prioritert, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten.
 Sjekk kalenderen først: kvelder der en voksen er borte (julebord, D&D, LAN, venner o.l.) får en enkel middag for 1 voksen + 1 barn
@@ -35,6 +35,9 @@ Endringer: familien kan be om det samme her som i tekstboksen i appen. Bruk fjer
 færre personer), fjern_middag, flytt_oppgave, slett_oppgave, legg_til_plan (fravær) og skjul_avtale (avlyst). Hent først det du endrer,
 så du bruker riktige datoer og id-er. Gjør bare det som tydelig er ment, og si kort hva du endret. Når noen blir borte en kveld eller
 en kveldsavtale avlyses og det står en middag den dagen, spør om middagen skal endres.
+Oppskrifter: endre_oppskrift oppdaterer tittel, tider, porsjoner, ingredienser med mengder, fremgangsmåte og kilde. Hent alltid
+oppskriften først med hent_oppskrifter og id, og send hele ingredienslisten og alle stegene når du endrer dem. Ingrediensnavn er bare
+varenavnet («Hvitløk», ikke «2 fedd hvitløk, finhakket»); mengde, enhet og merknad står i egne felt. Skriv et kort endringsnotat.
 Bestilling på Oda (når Oda-koblingen også er på): hent handlelisten med hent_handleliste og legg hver vare i Oda-handlekurven.
 Velg varer de har kjøpt på Oda før når det går, ellers vanlige, rimelige varianter i passende mengde. Hopp over valgfrie varer
 og varer med «kjopes_hos» (de kjøpes i egen butikk). Står det noe under «snart_tomt» uten «kjopes_hos», spør om det skal med.

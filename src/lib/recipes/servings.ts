@@ -13,12 +13,15 @@ export function scaleFactor(baseServings: number, adults: number, children: numb
 }
 
 /** Units where fractions read naturally ("½ boks"); everything else is rounded to a sensible step. */
-const COUNT_UNITS = new Set(["stk", "boks", "pk", "pose", "beger", "potte", "glass", "fedd", "terning", "tube"]);
+const COUNT_UNITS = new Set([
+  "stk", "boks", "pk", "pakke", "pose", "beger", "potte", "glass", "fedd", "terning", "tube", "bunt", "skive", "skiver", "klype", "neve", "ss", "ts",
+]);
 
 export function scaleQuantity(quantity: number | null, factor: number, unit: string | null) {
   if (quantity === null) return null;
   const raw = quantity * factor;
-  if (unit && COUNT_UNITS.has(unit)) return Math.max(0.5, Math.round(raw * 2) / 2);
+  if (raw === 0) return 0;
+  if (unit && COUNT_UNITS.has(unit.toLowerCase())) return Math.max(0.5, Math.round(raw * 2) / 2);
   if (unit === "g" || unit === "ml") return raw >= 100 ? Math.round(raw / 25) * 25 : Math.round(raw / 5) * 5 || raw;
   return Math.round(raw * 10) / 10;
 }

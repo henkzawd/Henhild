@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
+import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, History, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import { ODA_FAVORITE_TAG, type Ingredient, type Recipe, type RecipeStats } from "@/lib/recipes/types";
@@ -15,7 +15,7 @@ import {
 } from "@/lib/recipes/servings";
 import { cn } from "@/lib/utils";
 import { describeTime, DIFFICULTY_LABELS } from "@/lib/recipes/time";
-import { addToMenu, archiveRecipe, logMeal, setPriority, type ActionResult } from "../../actions";
+import { addToMenu, archiveRecipe, logMeal, setPriority, undoRecipeChange, type ActionResult } from "../../actions";
 import { addRecipeToShoppingList } from "../../../handleliste/actions";
 import { CookMode } from "./cook-mode";
 
@@ -23,10 +23,11 @@ type Props = {
   recipe: Recipe;
   ingredients: Ingredient[];
   stats: RecipeStats | null;
+  lastChange: { id: string; created_at: string; author: string; change_note: string | null } | null;
   days: { date: string; label: string }[];
 };
 
-export function RecipeView({ recipe, ingredients, stats, days }: Props) {
+export function RecipeView({ recipe, ingredients, stats, lastChange, days }: Props) {
   const [adults, setAdults] = useState(DEFAULT_ADULTS);
   const [children, setChildren] = useState(DEFAULT_CHILDREN);
   const [choice, setChoice] = useState<Record<string, number>>({});
@@ -34,6 +35,7 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [cooking, setCooking] = useState(false);
+  const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const time = describeTime(recipe.total_minutes, recipe.active_minutes);
   const factor = scaleFactor(Number(recipe.base_servings), adults, children);
 
@@ -106,6 +108,8 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
           </span>
         )}
       </p>
+
+      {lastChange && <ChangeNote change={lastChange} pending={pending} onUndo={() => run(() => undoRecipeChange(lastChange.id))} />}
 
       {time?.active != null && (
         <div className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
@@ -198,16 +202,40 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
               <ChefHat /> Start matlaging
             </Button>
           </div>
-          <ol className="space-y-4">
-            {recipe.steps.map((s, n) => (
-              <li key={n} className="flex gap-4">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm tabular-nums">
-                  {n + 1}
-                </span>
-                <p className="pt-0.5 leading-relaxed">{s}</p>
-              </li>
-            ))}
+          <ol className="space-y-1">
+            {recipe.steps.map((s, n) => {
+              const done = doneSteps.has(n);
+              return (
+                <li key={n}>
+                  <button
+                    type="button"
+                    aria-pressed={done}
+                    onClick={() => {
+                      const next = new Set(doneSteps);
+                      if (done) next.delete(n);
+                      else next.add(n);
+                      setDoneSteps(next);
+                    }}
+                    className="-mx-2 flex w-[calc(100%+1rem)] gap-4 rounded-md px-2 py-2 text-left active:bg-muted"
+                  >
+                    <span
+                      className={cn(
+                        "flex size-7 shrink-0 items-center justify-center rounded-full text-sm tabular-nums",
+                        done ? "bg-success text-white" : "bg-muted",
+                      )}
+                    >
+                      {done ? <Check className="size-4" aria-hidden /> : n + 1}
+                    </span>
+                    <span className={cn("pt-0.5 leading-relaxed", done && "text-muted-foreground line-through")}>
+                      <span className="sr-only">{`Steg ${n + 1}${done ? ", gjort" : ""}: `}</span>
+                      {s}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
+          <p className="mt-2 text-xs text-muted-foreground">Trykk på et steg for å krysse det av.</p>
         </section>
       )}
 
@@ -238,6 +266,48 @@ export function RecipeView({ recipe, ingredients, stats, days }: Props) {
         <RemoveRecipe id={recipe.id} title={recipe.title} />
       </footer>
     </article>
+  );
+}
+
+/** "Endret av Claude 17. desember: …", with a way to undo that change (asks first). */
+function ChangeNote({ change, pending, onUndo }: { change: NonNullable<Props["lastChange"]>; pending: boolean; onUndo: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const when = new Date(change.created_at).toLocaleDateString("nb-NO", { day: "numeric", month: "long", timeZone: "Europe/Oslo" });
+  return (
+    <div className="mt-4 rounded-lg border border-border bg-surface p-3 text-sm">
+      <p className="flex items-start gap-2">
+        <History className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="text-muted-foreground">
+            Endret av {change.author} {when}
+            {change.change_note ? ": " : ""}
+          </span>
+          {change.change_note}
+        </span>
+      </p>
+      {asking ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="w-full text-muted-foreground">Sette oppskriften tilbake slik den var før denne endringen?</span>
+          <Button size="sm" variant="outline" onClick={() => setAsking(false)}>
+            Avbryt
+          </Button>
+          <Button
+            size="sm"
+            disabled={pending}
+            onClick={() => {
+              setAsking(false);
+              onUndo();
+            }}
+          >
+            Ja, angre
+          </Button>
+        </div>
+      ) : (
+        <button type="button" className="mt-2 text-muted-foreground underline" onClick={() => setAsking(true)}>
+          Angre endringen
+        </button>
+      )}
+    </div>
   );
 }
 
