@@ -152,3 +152,90 @@
     outline-offset: 2px;
   }
 }
+
+/*
+ * Loading logo. All three arcs run the same lap, a third apart: rest, contract while moving, stretch into the next place.
+ * The short fade-in delay keeps it from flashing when a page opens almost at once.
+ */
+@layer components {
+  .logo-loader {
+    overflow: visible;
+    animation: logo-loader-in 0.2s ease-out 0.15s both;
+  }
+  .logo-loader circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: logo-loader-lap 3.6s infinite;
+  }
+  .logo-loader circle:nth-child(1) {
+    transform: rotate(-90deg);
+    stroke-dasharray: 120 400;
+  }
+  .logo-loader circle:nth-child(2) {
+    transform: rotate(51.6deg);
+    stroke-dasharray: 91.7 400;
+    animation-delay: -1.2s;
+  }
+  .logo-loader circle:nth-child(3) {
+    transform: rotate(165deg);
+    stroke-dasharray: 85 400;
+    animation-delay: -2.4s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .logo-loader circle {
+      animation: none;
+    }
+    .logo-loader circle:nth-child(3) {
+      animation: logo-loader-pulse 2s ease-in-out infinite;
+    }
+  }
+}
+@keyframes logo-loader-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes logo-loader-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes logo-loader-lap {
+  0%,
+  7% {
+    transform: rotate(-90deg);
+    stroke-dasharray: 120 400;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  18% {
+    transform: rotate(16.7deg);
+    stroke-dasharray: 34 400;
+    animation-timing-function: cubic-bezier(0.1, 0.4, 0.3, 1);
+  }
+  33.333%,
+  40.333% {
+    transform: rotate(51.6deg);
+    stroke-dasharray: 91.7 400;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  51.333% {
+    transform: rotate(135.5deg);
+    stroke-dasharray: 34 400;
+    animation-timing-function: cubic-bezier(0.1, 0.4, 0.3, 1);
+  }
+  66.667%,
+  73.667% {
+    transform: rotate(165deg);
+    stroke-dasharray: 85 400;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  84.667% {
+    transform: rotate(251.8deg);
+    stroke-dasharray: 34 400;
+    animation-timing-function: cubic-bezier(0.1, 0.4, 0.3, 1);
+  }
+  100% {
+    transform: rotate(270deg);
+    stroke-dasharray: 120 400;
+  }
+}
