@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Mer" };
 
 const LINKS = [
   { href: "/onsker", label: "Ønskeliste", icon: Gift },
-  { href: "/handleliste/snart-tomt", label: "Snart tomt", icon: Hourglass },
+  { href: "/handleliste/snart-tomt", label: "Faste varer og snart tomt", icon: Hourglass },
   { href: "/uka", label: "Uka", icon: CalendarRange },
   { href: "/budsjett", label: "Budsjett", icon: Wallet },
   { href: "/abonnementer", label: "Abonnementer", icon: Repeat },

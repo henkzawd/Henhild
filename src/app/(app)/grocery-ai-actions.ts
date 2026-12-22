@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireProfile } from "@/lib/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AiUnavailable } from "@/lib/ai/run";
-import { mealIdeasFromPurchases, priceCheckList, type MealIdea, type PriceCheck } from "@/lib/ai/groceries";
+import { mealIdeasFromPurchases, type MealIdea } from "@/lib/ai/groceries";
 import { callTool } from "@/lib/mcp/tools";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -18,11 +18,6 @@ async function guarded<T>(run: () => Promise<T>): Promise<Result<T>> {
     if (err instanceof Anthropic.APIError) return { ok: false, error: "Fikk ikke kontakt med Claude. Prøv igjen om litt." };
     throw err;
   }
-}
-
-export async function checkListPrices(listId: string): Promise<Result<PriceCheck>> {
-  const profile = await requireProfile();
-  return guarded(() => priceCheckList(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, listId));
 }
 
 export async function suggestMealIdeas(wishes: string): Promise<Result<MealIdea[]>> {

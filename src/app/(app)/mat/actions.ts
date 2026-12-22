@@ -14,6 +14,11 @@ import { proposeMenu } from "@/lib/ai/menu";
 import { AiUnavailable } from "@/lib/ai/run";
 import { eveningEvents } from "@/lib/calendar/server";
 import { refreshMenusUsingRecipe, syncMenuToList } from "@/lib/shopping/server";
+import { foodSettings } from "@/lib/shopping/prices-server";
+import { dietConflicts } from "@/lib/ai/groceries";
+import { hasAnthropicKey } from "@/lib/ai/config";
+import { EXTRA_USES, itemsForSimple } from "@/lib/menu/leftovers";
+import { followMenu, inVariedThrees, rankAlternatives, removeEntry, replaceEntry, setBatch } from "@/lib/menu/server";
 import { restoreRecipeVersion } from "@/lib/recipes/versions";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -79,7 +84,7 @@ export async function undoRecipeChange(versionId: string): Promise<ActionResult>
 
 /** Puts a recipe on a given day; creates the week's menu if it does not exist. */
 export async function addToMenu(recipeId: string, date: string): Promise<ActionResult> {
-  await requireProfile();
+  const profile = await requireProfile();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Ugyldig dato." };
   const supabase = await createClient();
   const weekStart = mondayOf(date);
@@ -92,38 +97,126 @@ export async function addToMenu(recipeId: string, date: string): Promise<ActionR
   if (planError || !plan) return { ok: false, error: "Kunne ikke lage ukesmeny." };
 
   // One dinner per day: replace whatever was there.
-  await supabase.from("meal_plan_entries").delete().eq("plan_id", plan.id).eq("date", date);
-  const { error } = await supabase.from("meal_plan_entries").insert({ plan_id: plan.id, date, recipe_id: recipeId });
-  if (error) return { ok: false, error: "Kunne ikke legge til." };
-  revalidatePath("/mat", "layout");
-  return { ok: true, message: "Lagt i ukesmenyen" };
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id };
+  const [{ data: recipe }, { data: before }] = await Promise.all([
+    supabase.from("recipes").select("id, title, tags").eq("id", recipeId).maybeSingle(),
+    supabase.from("meal_plan_entries").select("id").eq("plan_id", plan.id).eq("date", date).maybeSingle(),
+  ]);
+  if (!recipe) return { ok: false, error: "Fant ikke oppskriften." };
+  let notes: string[] = [];
+  if (before) {
+    const res = await replaceEntry(ctx, before.id as string, { recipe });
+    if (!res) return { ok: false, error: "Kunne ikke legge til." };
+    notes = res.notes;
+  } else {
+    const { error } = await supabase.from("meal_plan_entries").insert({ plan_id: plan.id, date, recipe_id: recipeId });
+    if (error) return { ok: false, error: "Kunne ikke legge til." };
+  }
+  return afterMenuChange(ctx, plan.id as string, "Lagt i ukesmenyen.", notes);
+}
+
+/** The list follows an approved menu; an ordered week can't be changed on Oda from here, so say so. */
+async function afterMenuChange(ctx: { admin: ReturnType<typeof createAdminClient>; householdId: string }, planId: string, message: string, notes: string[]): Promise<ActionResult> {
+  const list = await followMenu(ctx, [planId]);
+  revalidatePath("/", "layout");
+  const tail = list.ordered ? ["Uka er alt bestilt, så legg det som mangler på handlelisten selv."] : [];
+  return { ok: true, message: [message, ...notes, ...tail].filter(Boolean).join(" ") };
+}
+
+export type Alternative = { id: string; title: string; minutes: number | null; rating: number | null };
+
+/** Dinners that would suit this day, best first: three to choose from, and more to flip through. */
+export async function dinnerAlternatives(date: string): Promise<Alternative[]> {
+  const profile = await requireProfile();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
+  const admin = createAdminClient();
+  const { data: plan } = await admin
+    .from("meal_plans")
+    .select("id, entries:meal_plan_entries(date, recipe_id, extra_portions)")
+    .eq("household_id", profile.household_id)
+    .eq("week_start", mondayOf(date))
+    .maybeSingle();
+  const entry = ((plan?.entries ?? []) as { date: string; recipe_id: string | null; extra_portions: number }[]).find((e) => e.date === date);
+  let ranked = await rankAlternatives(admin, profile.household_id, {
+    plan_id: (plan?.id as string | undefined) ?? "",
+    date,
+    recipe_id: entry?.recipe_id ?? null,
+    extra_portions: Number(entry?.extra_portions ?? 0),
+  });
+  const { diet } = await foodSettings(admin, profile.household_id);
+  if (diet && hasAnthropicKey()) {
+    const top = ranked.slice(0, 14);
+    const bad = await dietConflicts(admin, { householdId: profile.household_id, userId: profile.id }, top, diet).catch(() => new Set<number>());
+    ranked = top.filter((_, i) => !bad.has(i));
+  }
+  return inVariedThrees(ranked).map(({ id, title, minutes, rating }) => ({ id, title, minutes, rating }));
+}
+
+/** Puts something else on one day; the rest of the menu stays. */
+export async function setDinner(date: string, choice: { recipeId: string } | { title: string }): Promise<ActionResult> {
+  const profile = await requireProfile();
+  if ("recipeId" in choice) return addToMenu(choice.recipeId, date);
+  const title = choice.title.trim().slice(0, 120);
+  if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Skriv hva dere skal ha." };
+  const supabase = await createClient();
+  const { data: plan } = await supabase.from("meal_plans").upsert({ week_start: mondayOf(date) }, { onConflict: "household_id,week_start" }).select("id").single();
+  if (!plan) return { ok: false, error: "Kunne ikke lage ukesmeny." };
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id };
+  const { data: before } = await supabase.from("meal_plan_entries").select("id").eq("plan_id", plan.id).eq("date", date).maybeSingle();
+  let notes: string[] = [];
+  if (before) notes = (await replaceEntry(ctx, before.id as string, { title }))?.notes ?? [];
+  else await supabase.from("meal_plan_entries").insert({ plan_id: plan.id, date, title, items: itemsForSimple(title) });
+  return afterMenuChange(ctx, plan.id as string, `${title} er satt opp.`, notes);
+}
+
+/** How many eat, on one or more days. */
+export async function setPeople(entryIds: string[], adults: number, children: number): Promise<ActionResult> {
+  const profile = await requireProfile();
+  const ok = (n: number) => Number.isInteger(n) && n >= 0 && n <= 30;
+  if (!ok(adults) || !ok(children) || adults + children < 1 || !entryIds.length) return { ok: false, error: "Velg minst én person og én dag." };
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id };
+  const { data } = await ctx.admin
+    .from("meal_plan_entries")
+    .update({ adults, children })
+    .in("id", entryIds.slice(0, 14))
+    .eq("household_id", profile.household_id)
+    .select("plan_id");
+  if (!data?.length) return { ok: false, error: "Fant ikke middagen." };
+  return afterMenuChange(ctx, data[0].plan_id as string, "Antallet er endret.", []);
+}
+
+/** «Stor porsjon», and what the rest becomes. */
+export async function setBigBatch(entryId: string, use: "middag" | "matpakke" | "fryser" | null): Promise<ActionResult> {
+  const profile = await requireProfile();
+  if (use !== null && !EXTRA_USES.includes(use)) return { ok: false, error: "Ukjent valg." };
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id };
+  const res = await setBatch(ctx, entryId, use);
+  if (!res) return { ok: false, error: "Fant ikke middagen." };
+  return afterMenuChange(ctx, res.planId, "", res.notes);
 }
 
 export async function removeMenuEntry(entryId: string): Promise<ActionResult> {
-  await requireProfile();
-  const supabase = await createClient();
-  const { data: entry } = await supabase.from("meal_plan_entries").select("plan_id, plan:meal_plans(status)").eq("id", entryId).maybeSingle();
-  await supabase.from("meal_plan_entries").delete().eq("id", entryId);
-  // An approved menu has put its ingredients on the list: take this dinner's off again.
-  const status = (entry?.plan as unknown as { status: string } | null)?.status;
-  if (entry && status && status !== "draft") await syncMenuToList(supabase, entry.plan_id as string);
-  revalidatePath("/mat", "layout");
-  revalidatePath("/handleliste");
-  return { ok: true };
+  const profile = await requireProfile();
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id };
+  const res = await removeEntry(ctx, entryId);
+  if (!res) return { ok: false, error: "Fant ikke middagen." };
+  return afterMenuChange(ctx, res.planId, "Fjernet.", res.notes);
 }
 
+/** Approved menu → shopping list straight away, with the fixed items that are due. */
 export async function approveMenu(planId: string): Promise<ActionResult> {
   await requireProfile();
   const supabase = await createClient();
-  const { error } = await supabase.from("meal_plans").update({ status: "approved" }).eq("id", planId);
+  // Only a draft: a second tap (or the other phone) must not add the fixed items again.
+  const { data: approved, error } = await supabase.from("meal_plans").update({ status: "approved" }).eq("id", planId).eq("status", "draft").select("id");
   if (error) return { ok: false, error: "Kunne ikke godkjenne." };
-  await logActivity("approved_menu", "meal_plan", planId);
-  // Approved menu → shopping list straight away.
-  const synced = await syncMenuToList(supabase, planId);
-  revalidatePath("/mat", "layout");
-  revalidatePath("/handleliste");
-  if ("error" in synced) return { ok: true, message: `Ukesmenyen er godkjent, men handlelisten feilet: ${synced.error}` };
-  return { ok: true, message: `Godkjent. ${synced.added} varer er lagt på handlelisten.` };
+  if (approved.length) {
+    await logActivity("approved_menu", "meal_plan", planId);
+    const synced = await syncMenuToList(supabase, planId, "menu", undefined, { addFixed: true });
+    if ("error" in synced) return { ok: false, error: `Ukesmenyen er godkjent, men handlelisten feilet: ${synced.error}` };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** "Lag forslag med Claude": a menu proposal for the given week, saved as a draft. */

@@ -27,10 +27,10 @@ async function authenticate(token: string | null): Promise<McpContext | null> {
 
 const INSTRUCTIONS = `3. skift er familiens app for middag, handleliste, oppgaver, kalender, ønskeliste og abonnementer (Oslo, norsk tid).
 Svar på norsk. Mengder i oppskrifter gjelder porsjonene oppskriften oppgir (vanligvis 2 voksne + 1 barn). Alt du skriver logges som «Claude».
-Ukesmeny: hent oppskrifter, velg retter som deler ingredienser, varier mellom fisk, kjøtt og vegetar, ta hensyn til
-karakterer og hva som er prioritert, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten.
-Sjekk kalenderen først: kvelder der en voksen er borte (julebord, D&D, LAN, venner o.l.) får en enkel middag for 1 voksen + 1 barn
-(fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester), med voksne=1 og barn=1.
+Ukesmeny: start med hent_ukesmeny. «planlegging» der har familiens regler for menyen, kostholdet, ukesmålet, om uka er merket med besøk og hva
+som ligger i fryseren. Hent så oppskrifter og kalender, og lagre som forslag. Familien godkjenner i appen; da lages handlelisten med faste varer.
+Kvelder der en voksen er borte (julebord, D&D, LAN, venner o.l.) får en ferdigmiddag for 1 voksen + 1 barn: helst fiskegrateng, fiskepinner eller
+fiskekaker, ellers noe annet greit ferdig eller rester, med voksne=1, barn=1 og varer. Fisk er ønskelig, gjerne fet fisk én gang i uka, men aldri et krav.
 Endringer: familien kan be om det samme her som i tekstboksen i appen. Bruk fjern_varer, endre_middag (ny rett, rester, bytte dager,
 færre personer), fjern_middag, flytt_oppgave, slett_oppgave, legg_til_plan (fravær) og skjul_avtale (avlyst). Hent først det du endrer,
 så du bruker riktige datoer og id-er. Gjør bare det som tydelig er ment, og si kort hva du endret. Når noen blir borte en kveld eller
@@ -40,8 +40,10 @@ oppskriften først med hent_oppskrifter og id, og send hele ingredienslisten og 
 varenavnet («Hvitløk», ikke «2 fedd hvitløk, finhakket»); mengde, enhet og merknad står i egne felt. Skriv et kort endringsnotat.
 Bestilling på Oda (når Oda-koblingen også er på): hent handlelisten med hent_handleliste og legg hver vare i Oda-handlekurven.
 Velg varer de har kjøpt på Oda før når det går, ellers vanlige, rimelige varianter i passende mengde. Hopp over valgfrie varer
-og varer med «kjopes_hos» (de kjøpes i egen butikk). Står det noe under «snart_tomt» uten «kjopes_hos», spør om det skal med.
-Spør ved tvil (f.eks. økologisk eller ikke). Ikke huk av varer i appen. Gi til slutt lenken til handlekurven og si hva du ikke fant.`;
+og varer med «kjopes_hos» (de kjøpes i egen butikk). Følg «kosthold». Ikke spør underveis: velg selv det som ligner mest på det de har kjøpt før,
+og spør bare hvis et feil valg ville vært et problem. Ikke stopp for ukesmålet, det er bare veiledende. Hent handlekurven til slutt og kall lagre_oda_kurv
+med summen, prisene og det du ikke fant. Ikke huk av varer i appen. Svar kort: lenken til handlekurven, summen, hva du ikke fant, valg de bør se over,
+og det som står under «snart_tomt» uten «kjopes_hos», så de kan si om noe av det skal med. Minn dem på å trykke «Bestilt» i 3. skift når de har betalt.`;
 
 type RpcRequest = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> };
 

@@ -68,7 +68,8 @@ export const CHANGE_TOOLS: Tool[] = [
   {
     name: "endre_middag",
     description:
-      "Endrer middagen en dag i ukesmenyen, også i en godkjent meny. Handlelisten oppdateres automatisk når menyen er godkjent. Bruk én av disse:\n" +
+      "Endrer middagen en dag i ukesmenyen, også i en godkjent meny. Handlelisten oppdateres automatisk når menyen er godkjent, men ikke når uka alt er bestilt: legg da det som mangler på listen selv. " +
+      "Byttes en rett som lages i stor porsjon, følger dagene med rester etter; se «merknad» i svaret og fortell om det. Bruk én av disse:\n" +
       "- Ny rett: oppskrift_id (fra hent_oppskrifter) eller tittel som fritekst (f.eks. «Pizza», «Fiskepinner og potetmos»).\n" +
       "- Rester: tittel «Rester: lasagne». Flytt gjerne middagen som byttes ut til en ledig dag senere samme uke med et nytt kall.\n" +
       "- Bytte to dager: bytt_med_dato.\n" +
@@ -104,7 +105,7 @@ export const CHANGE_TOOLS: Tool[] = [
       const res = await swapDinner(ctx, c, { dato: day, oppskrift_id: recipeId, tittel: title, bytt_med_dato: other, voksne: adults, barn: children });
       if (!res) throw new ToolError(`Kunne ikke endre middagen ${weekday(day)} ${day}.`);
       await log(ctx, "changed_dinner", "meal_plan_entry", null, { date: day, change: res.text });
-      return { endret: res.text, handleliste_oppdatert: res.listChanged };
+      return { endret: res.text, handleliste_oppdatert: res.listChanged, merknad: res.notes };
     },
   },
   {
@@ -116,7 +117,7 @@ export const CHANGE_TOOLS: Tool[] = [
       const res = await removeDinner(ctx, await context(ctx), day);
       if (!res) throw new ToolError(`Det står ingen middag ${weekday(day)} ${day}.`);
       await log(ctx, "removed_dinner", "meal_plan_entry", null, { date: day, title: res.title });
-      return { fjernet: `${res.title} ${weekday(day)}`, handleliste_oppdatert: res.listChanged };
+      return { fjernet: `${res.title} ${weekday(day)}`, handleliste_oppdatert: res.listChanged, merknad: res.notes };
     },
   },
   {

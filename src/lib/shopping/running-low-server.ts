@@ -4,7 +4,7 @@ import { addDays } from "@/lib/dates";
 import { merchantKey } from "@/lib/bank/csv";
 import { regularItems, type BankVisit, type Purchase, type Staple } from "./running-low";
 
-export const STAPLE_COLUMNS = "id, name, buy_where, store, merchant_key, interval_days, snoozed_until, muted";
+export const STAPLE_COLUMNS = "id, name, buy_where, store, merchant_key, interval_days, snoozed_until, muted, fixed, quantity, unit";
 
 /** Everything "Snart tomt" needs, read for one household. Works with both the signed-in and the server client. */
 export async function loadRegularItems(supabase: SupabaseClient, householdId: string, today: string) {

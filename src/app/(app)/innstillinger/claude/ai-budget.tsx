@@ -18,7 +18,7 @@ export function AiBudget({ spent, budget, hasKey }: { spent: number; budget: num
       <p className="font-medium">Claude i appen</p>
       {hasKey ? (
         <p className="mt-1 text-muted-foreground">
-          Brukes til «Lag forslag med Claude», bankfiler og prissjekk på ønskelisten. Appen stopper når månedens grense er nådd.
+          Brukes til «Lag forslag med Claude», priser på handlelisten, bankfiler og prissjekk på ønskelisten. Appen stopper når månedens grense er nådd.
         </p>
       ) : (
         <p className="mt-1 text-muted-foreground">Ikke slått på ennå. Appen finner ingen Anthropic-nøkkel (ANTHROPIC_API_KEY i Vercel).</p>

@@ -15,6 +15,15 @@ import { DATE, int, log, parseWhen, str, ToolError, type McpContext, type Tool }
 import { CHANGE_TOOLS } from "./change-tools";
 import { INGREDIENT_COLUMNS, RECIPE_COLUMNS, recipeOut, type IngredientRow, type RecipeRow } from "./recipe-edit";
 import { recipeDetail, RECIPE_TOOLS } from "./recipe-tools";
+import { ORDER_TOOLS } from "./order-tools";
+import { after } from "next/server";
+import { EXTRA_USES, itemsForSimple, type ExtraUse } from "@/lib/menu/leftovers";
+import { planningFacts } from "@/lib/menu/planning";
+import { MENU_RULES } from "@/lib/menu/guide";
+import { menuCosts } from "@/lib/menu/server";
+import { estimatePrices } from "@/lib/ai/groceries";
+import { foodSettings } from "@/lib/shopping/prices-server";
+import { orderEstimate } from "@/lib/shopping/order";
 
 export { parseWhen, ToolError };
 export type { McpContext };
@@ -46,6 +55,18 @@ async function findList(ctx: McpContext, name: string | null) {
   return data[0].id as string;
 }
 
+/** Prices for a new proposal are looked up after the answer is sent, so they are ready when the family opens it. */
+function priceInBackground(ctx: McpContext, planId: string) {
+  try {
+    after(async () => {
+      const { unpriced } = await menuCosts(ctx.admin, ctx.householdId, planId);
+      await estimatePrices(ctx.admin, ctx, unpriced);
+    });
+  } catch {
+    // Not in a request (tests): the app asks when the menu is opened instead.
+  }
+}
+
 const RECURRENCES: Recurrence[] = ["none", "daily", "weekly", "monthly", "yearly", "after_done"];
 
 export const TOOLS: Tool[] = [
@@ -61,7 +82,7 @@ export const TOOLS: Tool[] = [
     },
     run: async (ctx, args) => {
       const listId = await findList(ctx, str(args.liste));
-      const [{ data: items }, { data: cats }, { data: lists }, regular] = await Promise.all([
+      const [{ data: items }, { data: cats }, { data: lists }, regular, estimate, food] = await Promise.all([
         ctx.admin
           .from("shopping_items")
           .select("name, quantity, unit, category, optional, alternatives, note")
@@ -70,6 +91,8 @@ export const TOOLS: Tool[] = [
         ctx.admin.from("categories").select("slug, name, store_order").order("store_order"),
         ctx.admin.from("shopping_lists").select("name").eq("household_id", ctx.householdId).eq("archived", false),
         loadRegularItems(ctx.admin, ctx.householdId, todayInOslo()).catch(() => []),
+        orderEstimate(ctx).catch(() => null),
+        foodSettings(ctx.admin, ctx.householdId).catch(() => null),
       ]);
       const elsewhere = new Map(regular.filter((r) => r.buyWhere === "butikk").map((r) => [r.key, r.store ?? "egen butikk"]));
       const order = new Map((cats ?? []).map((c) => [c.slug, c]));
@@ -96,6 +119,9 @@ export const TOOLS: Tool[] = [
             pleier_kjopes_hver_dag: r.intervalDays,
             dager_siden_sist: r.daysSince,
           })),
+        // A goal to steer by, never a limit.
+        ...(str(args.liste) || !estimate || !food ? {} : { ca_sum_kr: estimate.total, varer_uten_pris: estimate.missing, veiledende_ukesmaal_kr: food.weekGoal }),
+        kosthold: food?.diet ?? null,
       };
     },
   },
@@ -315,7 +341,8 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "hent_ukesmeny",
-    description: "Henter ukesmenyen for en uke (mandag–søndag) med status: draft (forslag), approved (godkjent) eller shopped.",
+    description: "Henter ukesmenyen for en uke (mandag–søndag) med status: draft (forslag), approved (godkjent) eller shopped (bestilt). " +
+      "«planlegging» har reglene familien vil at menyen skal følge, og kosthold, ukesmål, merking av uka (besøk) og hva som ligger i fryseren. Les den før du lager en meny.",
     inputSchema: {
       type: "object",
       properties: { uke_start: { type: "string", description: "Mandag i uka, ÅÅÅÅ-MM-DD. Utelat for neste uke." } },
@@ -325,17 +352,22 @@ export const TOOLS: Tool[] = [
       if (!DATE.test(start)) throw new ToolError("uke_start må være ÅÅÅÅ-MM-DD.");
       const { data } = await ctx.admin
         .from("meal_plans")
-        .select("id, week_start, status, source, notes, entries:meal_plan_entries(date, title, note, adults, children, recipe:recipes(id, title))")
+        .select("id, week_start, status, source, notes, entries:meal_plan_entries(date, title, note, adults, children, extra_portions, extra_use, items, recipe:recipes(id, title))")
         .eq("household_id", ctx.householdId)
         .eq("week_start", mondayOf(start))
         .maybeSingle();
-      return data ?? { uke_start: mondayOf(start), melding: "Ingen meny for denne uka ennå." };
+      const planning = { regler: MENU_RULES, ...(await planningFacts(ctx.admin, ctx.householdId, mondayOf(start))) };
+      // A draft everything has been taken out of is the same as no menu.
+      if (!data || (data.status === "draft" && !(data.entries as unknown[] | null)?.length)) {
+        return { uke_start: mondayOf(start), melding: "Ingen meny for denne uka ennå.", planlegging: planning };
+      }
+      return { ...data, planlegging: planning };
     },
   },
   {
     name: "lagre_ukesmeny_forslag",
     description:
-      "Lagrer et forslag til ukesmeny som familien kan godkjenne eller endre i appen, og sender et varsel til begge. Hver dag har enten oppskrift_id (fra hent_oppskrifter) eller en fritekst-tittel (f.eks. «Fiskepinner og råkost» eller «Rester»). Bruk voksne/barn for dager der bare én forelder er hjemme. Kan ikke overskrive en meny som allerede er godkjent.",
+      "Lagrer et forslag til ukesmeny som familien kan godkjenne eller endre i appen, og sender et varsel til begge. Hver dag har enten oppskrift_id (fra hent_oppskrifter) eller en fritekst-tittel (f.eks. «Fiskepinner og råkost» eller «Rester»). Bruk voksne/barn for dager der bare én forelder er hjemme, eller når det kommer gjester. Følg reglene i «planlegging» fra hent_ukesmeny. Kan ikke overskrive en meny som allerede er godkjent.",
     inputSchema: {
       type: "object",
       properties: {
@@ -351,6 +383,10 @@ export const TOOLS: Tool[] = [
               notat: { type: "string", description: "F.eks. «Henrik på julebord: enkel middag for én voksen + barn»." },
               voksne: { type: "integer", minimum: 0 },
               barn: { type: "integer", minimum: 0 },
+              ekstra_porsjoner: { type: "number", minimum: 0, description: "Når retten lages i stor porsjon: voksenporsjoner utover kveldens middag (2,5 = én familiemiddag til). Handlelisten økes." },
+              resten_til: { type: "string", enum: EXTRA_USES, description: "Hva resten blir til." },
+              rester_fra: { type: "string", description: "ÅÅÅÅ-MM-DD: denne dagen spiser rester av middagen fra den datoen. Ingen oppskrift eller tittel trengs." },
+              varer: { type: "array", items: { type: "string" }, description: "For middager uten oppskrift: det som må kjøpes, mengde først, f.eks. «1 pk fiskegrateng»." },
             },
             required: ["dato"],
           },
@@ -385,38 +421,63 @@ export const TOOLS: Tool[] = [
         .single();
       if (error || !plan) throw new ToolError("Kunne ikke lagre menyen.");
 
-      const { data: recipes } = await ctx.admin.from("recipes").select("id").eq("household_id", ctx.householdId);
+      const { data: recipes } = await ctx.admin.from("recipes").select("id, title").eq("household_id", ctx.householdId);
       const known = new Set((recipes ?? []).map((r) => r.id));
+      const titles = new Map((recipes ?? []).map((r) => [r.id as string, r.title as string]));
+      const usable = (id: string | null) => (id && known.has(id) ? id : null);
+      const inWeek = (d: string | null): d is string => !!d && DATE.test(d) && d >= week && d <= addDays(week, 6);
+      const dishOn = new Map(days.map((d) => [str(d.dato), usable(str(d.oppskrift_id)) ? titles.get(str(d.oppskrift_id)!)! : str(d.tittel)]));
+      const batches = new Set<string>();
       const rows = days
         .map((d) => {
           const date = str(d.dato);
-          const recipeId = str(d.oppskrift_id);
-          const title = str(d.tittel);
-          if (!date || !DATE.test(date) || date < week || date > addDays(week, 6)) return null;
-          if (!(recipeId && known.has(recipeId)) && !title) return null;
+          const recipeId = usable(str(d.oppskrift_id));
+          const from = str(d.rester_fra);
+          // Leftovers of a dinner earlier the same week.
+          const source = !recipeId && inWeek(from) && date && from < date && dishOn.get(from) ? from : null;
+          const title = source ? `Rester: ${dishOn.get(source)}` : str(d.tittel);
+          if (!inWeek(date) || (!recipeId && !title)) return null;
+          if (source) batches.add(source);
+          const extra = source || typeof d.ekstra_porsjoner !== "number" || !(d.ekstra_porsjoner > 0) ? 0 : Math.min(20, Math.round(d.ekstra_porsjoner * 2) / 2);
+          const lines = Array.isArray(d.varer) ? d.varer.filter((v): v is string => typeof v === "string" && !!v.trim()).map((v) => v.trim().slice(0, 80)).slice(0, 12) : [];
           return {
-            plan_id: plan.id,
-            household_id: ctx.householdId,
-            date,
-            recipe_id: recipeId && known.has(recipeId) ? recipeId : null,
-            title: recipeId && known.has(recipeId) ? null : title,
-            note: str(d.notat),
-            adults: int(d.voksne) ?? 2,
-            children: int(d.barn) ?? 1,
+            source,
+            row: {
+              plan_id: plan.id,
+              household_id: ctx.householdId,
+              date,
+              recipe_id: recipeId,
+              title: recipeId ? null : title,
+              note: str(d.notat),
+              adults: int(d.voksne) ?? 2,
+              children: int(d.barn) ?? 1,
+              extra_portions: extra,
+              extra_use: extra ? (((EXTRA_USES as string[]).includes(String(d.resten_til)) ? d.resten_til : "middag") as ExtraUse) : null,
+              items: recipeId || source ? [] : lines.length ? lines : itemsForSimple(title ?? ""),
+            },
           };
         })
         .filter((r): r is NonNullable<typeof r> => r !== null);
       if (!rows.length) throw new ToolError("Ingen gyldige dager. Sjekk datoer og oppskrift-id-er.");
+      for (const { row } of rows) {
+        // Someone eats leftovers of it, so there has to be enough: at least one more family dinner.
+        if (batches.has(row.date)) Object.assign(row, { extra_portions: row.extra_portions || 2.5, extra_use: "middag" });
+      }
 
-      await ctx.admin.from("meal_plan_entries").delete().eq("plan_id", plan.id).in("date", rows.map((r) => r.date));
-      await ctx.admin.from("meal_plan_entries").insert(rows);
+      await ctx.admin.from("meal_plan_entries").delete().eq("plan_id", plan.id).in("date", rows.map((r) => r.row.date));
+      const { data: saved } = await ctx.admin.from("meal_plan_entries").insert(rows.map((r) => r.row)).select("id, date");
+      for (const r of rows) {
+        const from = r.source ? (saved ?? []).find((x) => x.date === r.source) : null;
+        if (from) await ctx.admin.from("meal_plan_entries").update({ leftover_of: from.id }).eq("plan_id", plan.id).eq("date", r.row.date);
+      }
       await log(ctx, "proposed_menu", "meal_plan", plan.id, { days: rows.length });
+      priceInBackground(ctx, plan.id as string);
 
       const people = await members(ctx);
       await sendPush(
         ctx.admin,
         people.map((p) => p.id),
-        { title: "Ukesmenyen er klar", body: "Se over forslaget og godkjenn, så lages handlelisten.", url: "/mat", tag: `menu-${week}` },
+        { title: "Ukesmenyen er klar", body: "Se over og godkjenn, så er handlelisten klar til Oda.", url: "/mat", tag: `menu-${week}` },
       );
       return { lagret: rows.length, uke_start: week, status: "draft" };
     },
@@ -434,16 +495,17 @@ export const TOOLS: Tool[] = [
       if (!start || !DATE.test(start)) throw new ToolError("uke_start må være ÅÅÅÅ-MM-DD.");
       const { data: plan } = await ctx.admin
         .from("meal_plans")
-        .select("id")
+        .select("id, status")
         .eq("household_id", ctx.householdId)
         .eq("week_start", mondayOf(start))
         .maybeSingle();
       if (!plan) throw new ToolError("Fant ingen meny for den uka.");
+      if (plan.status === "shopped") throw new ToolError("Denne uka er alt bestilt.");
       await ctx.admin.from("meal_plans").update({ status: "approved" }).eq("id", plan.id);
-      const res = await syncMenuToList(ctx.admin, plan.id, "claude", ctx.householdId);
+      const res = await syncMenuToList(ctx.admin, plan.id, "claude", ctx.householdId, { addFixed: plan.status === "draft" });
       await log(ctx, "approved_menu", "meal_plan", plan.id);
       if ("error" in res) throw new ToolError(res.error);
-      return { godkjent: true, varer_lagt_til: res.added };
+      return { godkjent: true, varer_lagt_til: res.added, av_dem_faste_varer: res.fixed };
     },
   },
   {
@@ -651,6 +713,7 @@ export const TOOLS: Tool[] = [
     },
   },
   ...CHANGE_TOOLS,
+  ...ORDER_TOOLS,
   ...RECIPE_TOOLS,
 ];
 

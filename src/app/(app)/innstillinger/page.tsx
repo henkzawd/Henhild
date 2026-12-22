@@ -5,6 +5,8 @@ import { ThemePicker } from "@/components/theme/theme-picker";
 import { PushSetup } from "@/components/push-setup";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { foodSettings } from "@/lib/shopping/prices-server";
+import { FoodSettingsForm } from "./food-settings";
 import { NotificationPrefs } from "./notification-prefs";
 
 export const metadata: Metadata = { title: "Innstillinger" };
@@ -17,6 +19,7 @@ export default async function SettingsPage() {
     .select("morning_brief_enabled, weekly_summary_enabled, notify_tasks")
     .eq("id", profile.id)
     .single();
+  const food = await foodSettings(supabase, profile.household_id);
   return (
     <>
       <PageHeader title="Innstillinger" />
@@ -24,6 +27,13 @@ export default async function SettingsPage() {
         <h2 className="mb-3 text-lg font-medium">Varsler</h2>
         <PushSetup />
         <NotificationPrefs initial={{ morning_brief_enabled: prefs?.morning_brief_enabled ?? true, weekly_summary_enabled: prefs?.weekly_summary_enabled ?? true, notify_tasks: prefs?.notify_tasks ?? true }} />
+      </section>
+      <section className="mb-8 px-5">
+        <h2 className="mb-3 text-lg font-medium">Mat og handling</h2>
+        <FoodSettingsForm weekGoal={food.weekGoal} diet={food.diet ?? ""} />
+        <Link href="/handleliste/snart-tomt" className="mt-3 flex h-14 items-center rounded-lg border border-border bg-surface px-4 active:bg-muted">
+          Faste varer
+        </Link>
       </section>
       <section className="mb-8 px-5">
         <h2 className="mb-3 text-lg font-medium">Koblinger</h2>

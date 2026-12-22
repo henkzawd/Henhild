@@ -5,6 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, formatDay } from "@/lib/dates";
 import { TOOLS } from "@/lib/mcp/tools";
 import { AI_MODEL } from "./config";
+import { MENU_RULES } from "@/lib/menu/guide";
+import { planningFacts } from "@/lib/menu/planning";
 import { AiUnavailable, aiSession } from "./run";
 
 const MenuSchema = z.object({
@@ -17,19 +19,13 @@ const MenuSchema = z.object({
       notat: z.string().nullable(),
       voksne: z.number().int(),
       barn: z.number().int(),
+      ekstra_porsjoner: z.number().describe("Voksenporsjoner utover kveldens middag når retten lages i stor porsjon, ellers 0"),
+      resten_til: z.enum(["middag", "matpakke", "fryser"]).nullable().describe("Hva resten blir til, når ekstra_porsjoner er over 0"),
+      rester_fra: z.string().nullable().describe("ÅÅÅÅ-MM-DD: dagen maten ble laget, når denne dagen spiser rester. Ellers null"),
+      varer: z.array(z.string()).describe("Det som må kjøpes til en middag uten oppskrift, mengde først. Ellers tom"),
     }),
   ),
 });
-
-export const MENU_GUIDE = `Du planlegger middager for en familie i Oslo: 2 voksne og 1 lite barn.
-- Velg fra familiens oppskrifter. Prioriter retter merket prioritert_neste_uke, de med høy karakter, og retter som deler ingredienser
-  (f.eks. samme grønnsaker eller rester som kan brukes igjen), så handlelisten blir kort og lite kastes.
-- Varier mellom fisk (minst to ganger), kylling/kjøtt og vegetar. Ikke gjenta retter fra de siste to ukene.
-- Hverdager: hold aktiv tid lav (helst under 30 min). Mer tidkrevende retter passer i helgen.
-- Når en voksen er borte en kveld (julebord, D&D, LAN, trening, venner o.l.), foreslå en svært enkel middag for 1 voksen + 1 barn:
-  gjerne ferdigmat som fiskegrateng fra disken, fiskepinner, tomatsuppe med makaroni, pannekaker eller rester. Sett voksne=1, barn=1
-  og skriv kort i notat hvorfor.
-- Én middag per dag. Bruk fritekst-tittel for enkle løsninger uten oppskrift.`;
 
 /** Asks Claude for a week's dinners and saves them as a proposal the family approves in the app. */
 export async function proposeMenu(
@@ -49,6 +45,8 @@ export async function proposeMenu(
     .gte("date", addDays(weekStart, -14))
     .lt("date", weekStart);
 
+  const facts = await planningFacts(admin, ctx.householdId, weekStart);
+
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(weekStart, i);
     return `${d} (${formatDay(d, { weekday: "long" })})`;
@@ -57,7 +55,7 @@ export async function proposeMenu(
   const response = await client.messages.parse({
     model: AI_MODEL,
     max_tokens: 16000,
-    system: MENU_GUIDE,
+    system: `Du planlegger ukens middager.\n${MENU_RULES}`,
     messages: [
       {
         role: "user",
@@ -65,6 +63,7 @@ export async function proposeMenu(
           `Lag middagsmeny for uka som starter ${weekStart}. Dager: ${days.join(", ")}.`,
           calendarNotes.length ? `Kalenderen denne uka (kvelder):\n${calendarNotes.join("\n")}` : "Ingen kalenderhendelser er kjent.",
           wishes.trim() ? `Ønsker fra familien: ${wishes.trim()}` : "",
+          `Om uka: ${JSON.stringify(facts)}`,
           `Siste to ukers middager: ${JSON.stringify(recent ?? [])}`,
           `Oppskrifter: ${JSON.stringify(recipes)}`,
         ]

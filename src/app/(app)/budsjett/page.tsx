@@ -8,6 +8,11 @@ import { loadBudget, monthIncome } from "@/lib/budget/server";
 import { ALL_CATEGORIES, SPENDING } from "@/lib/budget/categories";
 import { kr } from "@/lib/subscriptions";
 import { cn } from "@/lib/utils";
+import { todayInOslo } from "@/lib/dates";
+import { foodSettings } from "@/lib/shopping/prices-server";
+import { monthOrders } from "@/lib/shopping/order";
+import { monthGoal } from "@/lib/shopping/prices";
+import { OdaMonth } from "./oda-month";
 import { AdvicePanel, BudgetSettingsForm, CategoryPicker, DeleteTransactions, UploadBudgetFiles } from "./budget-client";
 
 export const metadata: Metadata = { title: "Budsjett" };
@@ -22,11 +27,17 @@ export default async function BudgetPage({ searchParams }: { searchParams: Promi
   const budget = await loadBudget(supabase, profile.household_id);
   const month = budget.months.find((m) => m.month === mnd) ?? budget.months[0] ?? null;
   const { settings } = budget;
+  const thisMonth = todayInOslo().slice(0, 7);
+  const [food, orders] = await Promise.all([
+    foodSettings(supabase, profile.household_id),
+    monthOrders(supabase, profile.household_id, thisMonth),
+  ]);
 
   return (
     <>
       <PageHeader title="Budsjett" subtitle={month ? monthName(month.month) : undefined} />
       <div className="space-y-6 px-5 pb-10 text-sm">
+        <OdaMonth month={thisMonth} orders={orders} goal={monthGoal(food.weekGoal)} />
         {!month && (
           <p className="text-base text-muted-foreground">
             Last opp kontoutskrifter (CSV) for de siste månedene, og fyll inn omtrent hva dere tjener og hvor mye dere vil ha igjen.
