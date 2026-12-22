@@ -13,6 +13,10 @@ export type Staple = {
   interval_days: number | null;
   snoozed_until: string | null;
   muted: boolean;
+  /** "Fast vare": goes on the list by itself when the week's menu is approved. */
+  fixed?: boolean;
+  quantity?: number | null;
+  unit?: string | null;
 };
 
 export type Purchase = { name: string; day: string; source: string | null };
@@ -28,7 +32,8 @@ export type RegularItem = {
   intervalDays: number;
   /** True when the family set the interval themselves. */
   ownInterval: boolean;
-  lastBought: string;
+  /** Null for a fixed item that hasn't been bought through the app yet. */
+  lastBought: string | null;
   daysSince: number;
   /** Times bought in the last year. */
   times: number;
@@ -36,6 +41,9 @@ export type RegularItem = {
   snoozed: boolean;
   muted: boolean;
   onList: boolean;
+  fixed: boolean;
+  quantity: number | null;
+  unit: string | null;
 };
 
 export const normalizeName = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -91,6 +99,7 @@ export function regularItems(input: {
     const gaps = sorted.slice(1).map((d, i) => daysBetween(sorted[i], d)).filter((g) => g > 0);
     const own = staple?.interval_days ?? null;
     // Found automatically: needs three separate days. One they told us about: two is enough.
+    if (staple?.fixed) continue; // added below, whatever its history
     if (own === null && gaps.length < (staple ? 1 : 2)) continue;
     const intervalDays = own ?? Math.round(median(gaps));
     if (own === null && (intervalDays < 3 || intervalDays > 90)) continue;
@@ -111,10 +120,39 @@ export function regularItems(input: {
       lastBought: last,
       daysSince,
       times: sorted.length,
+      fixed: false,
+      quantity: staple?.quantity ?? null,
+      unit: staple?.unit ?? null,
       due: !snoozed && !muted && !isOnList && daysSince >= Math.max(1, Math.round(intervalDays * 0.85)),
       snoozed,
       muted,
       onList: isOnList,
+    });
+  }
+  // Fixed items come on the list by themselves, so they are never "due".
+  for (const staple of input.staples) {
+    if (!staple.fixed) continue;
+    const key = normalizeName(staple.name);
+    const sorted = [...(days.get(key)?.days ?? [])].sort();
+    const last = sorted[sorted.length - 1] ?? null;
+    result.push({
+      key,
+      name: staple.name,
+      buyWhere: "liste",
+      store: null,
+      stapleId: staple.id,
+      intervalDays: staple.interval_days ?? 7,
+      ownInterval: true,
+      lastBought: last,
+      daysSince: last ? daysBetween(last, input.today) : 0,
+      times: sorted.length,
+      due: false,
+      snoozed: false,
+      muted: false,
+      onList: onList.has(key),
+      fixed: true,
+      quantity: staple.quantity === null || staple.quantity === undefined ? null : Number(staple.quantity),
+      unit: staple.unit ?? null,
     });
   }
   return result.sort((a, b) => b.daysSince / b.intervalDays - a.daysSince / a.intervalDays || a.name.localeCompare(b.name, "nb"));

@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, formatDay, mondayOf } from "@/lib/dates";
-import { syncMenuToList } from "@/lib/shopping/server";
+import { followMenu, removeEntry, replaceEntry, settleLeftovers } from "@/lib/menu/server";
+import { itemsForSimple } from "@/lib/menu/leftovers";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
 import { parseWhen } from "@/lib/mcp/common";
 import { describeDue } from "@/lib/tasks/group";
@@ -108,18 +109,7 @@ export async function moveTask(ctx: Ctx, c: ChangeContext, id: string, when: str
   return task.title;
 }
 
-async function resync(ctx: Ctx, planIds: string[]) {
-  const unique = [...new Set(planIds)];
-  const { data } = await ctx.admin.from("meal_plans").select("id, status").in("id", unique).eq("household_id", ctx.householdId);
-  let synced = false;
-  for (const p of data ?? []) {
-    // Only an approved menu has put its ingredients on the shopping list.
-    if (p.status !== "approved") continue;
-    await syncMenuToList(ctx.admin, p.id as string, "menu", ctx.householdId);
-    synced = true;
-  }
-  return synced;
-}
+const resync = async (ctx: Ctx, planIds: string[]) => (await followMenu(ctx, planIds)).changed;
 
 async function planFor(ctx: Ctx, date: string): Promise<string | null> {
   const week = mondayOf(date);
@@ -137,9 +127,9 @@ async function planFor(ctx: Ctx, date: string): Promise<string | null> {
 export async function removeDinner(ctx: Ctx, c: ChangeContext, date: string) {
   const dinner = c.dinners.find((d) => d.date === date);
   if (!dinner) return null;
-  await ctx.admin.from("meal_plan_entries").delete().eq("id", dinner.id).eq("household_id", ctx.householdId);
+  const removed = await removeEntry(ctx, dinner.id);
   const listChanged = await resync(ctx, [dinner.plan_id]);
-  return { title: dinner.title, listChanged };
+  return { title: dinner.title, listChanged, notes: removed?.notes ?? [] };
 }
 
 export type DinnerSwap = {
@@ -168,8 +158,9 @@ export async function swapDinner(ctx: Ctx, c: ChangeContext, s: DinnerSwap) {
       await ctx.admin.from("meal_plan_entries").update({ date: to, plan_id: plan }).eq("id", entry.id);
       touched.push(entry.plan_id, plan);
     }
+    await settleLeftovers(ctx, touched);
     const listChanged = await resync(ctx, touched);
-    return { text: `byttet middagene ${formatDay(s.dato, { weekday: "long" })} og ${formatDay(s.bytt_med_dato, { weekday: "long" })}`, listChanged };
+    return { notes: [] as string[], text: `byttet middagene ${formatDay(s.dato, { weekday: "long" })} og ${formatDay(s.bytt_med_dato, { weekday: "long" })}`, listChanged };
   }
 
   const recipe = s.oppskrift_id ? c.recipes.find((r) => r.id === s.oppskrift_id) : null;
@@ -177,20 +168,28 @@ export async function swapDinner(ctx: Ctx, c: ChangeContext, s: DinnerSwap) {
   if (!recipe && !title) return null;
   const plan = await planFor(ctx, s.dato);
   if (!plan) return null;
-  if (a) await ctx.admin.from("meal_plan_entries").delete().eq("id", a.id);
-  const { error } = await ctx.admin.from("meal_plan_entries").insert({
-    plan_id: plan,
-    household_id: ctx.householdId,
-    date: s.dato,
-    recipe_id: recipe?.id ?? null,
-    title,
-    adults: s.voksne ?? a?.adults ?? 2,
-    children: s.barn ?? a?.children ?? 1,
-  });
-  if (error) return null;
+  let notes: string[] = [];
+  if (a) {
+    const res = await replaceEntry(ctx, a.id, { recipe, title, adults: s.voksne, children: s.barn });
+    if (!res) return null;
+    notes = res.notes;
+  } else {
+    const { error } = await ctx.admin.from("meal_plan_entries").insert({
+      plan_id: plan,
+      household_id: ctx.householdId,
+      date: s.dato,
+      recipe_id: recipe?.id ?? null,
+      title,
+      adults: s.voksne ?? 2,
+      children: s.barn ?? 1,
+      items: title ? itemsForSimple(title) : [],
+    });
+    if (error) return null;
+  }
   const listChanged = await resync(ctx, [plan, ...(a ? [a.plan_id] : [])]);
   const name = recipe?.title ?? title!;
   return {
+    notes,
     text: a
       ? `byttet middag ${formatDay(s.dato, { weekday: "long" })} fra ${a.title} til ${name}`
       : `la ${name} inn som middag ${formatDay(s.dato, { weekday: "long" })}`,

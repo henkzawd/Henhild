@@ -212,11 +212,11 @@ ${extra}`,
   }
   for (const date of out.fjern_middager) {
     const res = await removeDinner(changeCtx, facts, date);
-    if (res) done.push(`fjernet ${res.title} ${weekday(date)}${res.listChanged ? " og varene til den fra handlelisten" : ""}`);
+    if (res) done.push(`fjernet ${res.title} ${weekday(date)}${res.listChanged ? " og varene til den fra handlelisten" : ""}`, ...res.notes.map(asClause));
   }
   for (const swap of out.bytt_middager) {
     const res = await swapDinner(changeCtx, facts, swap);
-    if (res) done.push(`${res.text}${res.listChanged ? " (handlelisten er oppdatert)" : ""}`);
+    if (res) done.push(`${res.text}${res.listChanged ? " (handlelisten er oppdatert)" : ""}`, ...res.notes.map(asClause));
   }
   const removedTasks = await removeTasks(changeCtx, facts, out.fjern_oppgaver);
   if (removedTasks.length) done.push(`slettet ${removedTasks.length === 1 ? "oppgaven" : "oppgavene"} ${list(removedTasks.map((t) => `«${t}»`))}`);
@@ -312,7 +312,7 @@ ${extra}`,
         valg: [
           {
             label: "Enkel middag for 1 voksen og barnet",
-            tekst: `Bytt middagen ${weekday(e.dato)} ${e.dato} til en enkel middag for 1 voksen og 1 barn (f.eks. fiskegrateng, fiskepinner, tomatsuppe, pannekaker eller rester)`,
+            tekst: `Bytt middagen ${weekday(e.dato)} ${e.dato} til en enkel middag for 1 voksen og 1 barn (gjerne ferdigmat: fiskegrateng, fiskepinner, fiskekaker eller rester)`,
           },
           { label: "Samme rett, bare mindre", tekst: `Middagen ${e.dato} skal være for 1 voksen og 1 barn, samme rett` },
           { label: "Behold som den er", tekst: null },
@@ -339,5 +339,7 @@ export async function addRecipeFromLink(admin: SupabaseClient, ctx: { householdI
   }
 }
 
+/** "Torsdag er ledig nå." as part of a longer sentence. */
+const asClause = (s: string) => `${s.charAt(0).toLowerCase()}${s.slice(1).replace(/\.$/, "")}`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} og ${xs[xs.length - 1]}` : xs[0]);

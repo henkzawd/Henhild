@@ -3,6 +3,8 @@ import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TOOLS } from "@/lib/mcp/tools";
+import { toBase, type PriceLine } from "@/lib/shopping/prices";
+import { savePrices } from "@/lib/shopping/prices-server";
 import { AI_MODEL_LIGHT } from "./config";
 import { AiUnavailable, aiSession } from "./run";
 
@@ -26,51 +28,125 @@ async function receiptPrices(admin: SupabaseClient, householdId: string) {
 }
 
 const PriceSchema = z.object({
-  varer: z.array(
+  priser: z.array(
     z.object({
-      vare: z.string(),
-      pris: z.number().describe("Anslått pris i kroner for mengden på listen"),
-      kilde: z.enum(["kvittering", "anslag"]).describe("«kvittering» bare når prisen bygger på deres egne kvitteringer"),
+      nr: z.number().int().describe("Nummeret på linjen"),
+      produkt: z.string().nullable().describe("Vanlig, rimelig pakning, f.eks. «Gulrøtter 1 kg»"),
+      pris: z.number().nullable().describe("Pris i kroner for ÉN slik pakning, eller null hvis du ikke har grunnlag for et anslag"),
+      pakke: z.number().nullable().describe("Hvor mye én pakning er, i enheten som står på linjen. Null når linjen er uten mengde."),
     }),
   ),
-  totalt: z.number().describe("Anslått sum i kroner"),
-  billigste_butikk: z.string().nullable().describe("Butikken som ser billigst ut ut fra kvitteringene, eller null hvis det ikke er nok data"),
-  tips: z.array(z.string()).describe("Høyst 5 konkrete sparetips, f.eks. billigere variant, egne merker, større pakning eller noe som pleier å være på tilbud"),
 });
-export type PriceCheck = z.infer<typeof PriceSchema>;
 
-/** Rough price of the shopping list, based on our own receipts first and Claude's knowledge of Norwegian grocery prices second. */
-export async function priceCheckList(admin: SupabaseClient, ctx: Ctx, listId: string): Promise<PriceCheck> {
-  const { data: items } = await admin
-    .from("shopping_items")
-    .select("name, quantity, unit")
-    .eq("household_id", ctx.householdId)
-    .eq("list_id", listId)
-    .eq("checked", false);
-  if (!items?.length) throw new AiUnavailable("Handlelisten er tom.");
+/**
+ * Asks Claude what things cost, once per thing: the answers are remembered, so only new items are asked about.
+ * Builds on scanned receipts when there are any, but never needs them.
+ */
+export async function estimatePrices(admin: SupabaseClient, ctx: Ctx, lines: PriceLine[]) {
+  const todo = lines.slice(0, 80);
+  if (!todo.length) return;
   const { client, record } = await aiSession(admin, { ...ctx, feature: "prices" });
   const history = await receiptPrices(admin, ctx.householdId);
-
   const response = await client.messages.parse({
     model: AI_MODEL_LIGHT,
-    max_tokens: 6000,
-    system: `Du prissjekker handlelisten til en familie i Oslo (dagligvarer i Norge, kroner).
-Bruk familiens egne kvitteringer først: siste pris i samme butikk-kjede, uten tilbud hvis det finnes. Ellers et nøkternt anslag for vanlige norske lavpriskjeder (Rema 1000, Kiwi, Extra, Coop Prix).
-Ikke lat som du vet dagens tilbud. Skriv kort og på norsk.`,
+    max_tokens: 8000,
+    system: `Du anslår hva dagligvarer koster hos Oda i Norge (kroner) for en familie i Oslo.
+For hver linje: velg en vanlig, rimelig pakning, og gi prisen for én pakning og hvor mye den inneholder, målt i enheten som står på linjen.
+Eksempler: «Løk, målt i stk» → en pose på 1 kg er omtrent 8 stk, så pakke=8. «Melk, målt i ml» → 1 liter, pakke=1000. «Hvitløk, målt i fedd» → pakke=20.
+Bruk familiens egne kvitteringer når samme vare finnes der. Ikke regn med tilbud. Ikke skriv noe annet enn svaret.`,
     messages: [
       {
         role: "user",
         content: [
-          `Handlelisten:\n${items.map((i) => `- ${i.quantity ? `${Number(i.quantity)} ${i.unit ?? ""} `.replace(/\s+/g, " ") : ""}${i.name}`).join("\n")}`,
-          history.length ? `Kvitteringer (dato | butikk | vare | mengde | pris | tilbud):\n${history.join("\n")}` : "Ingen kvitteringer er skannet ennå.",
-        ].join("\n\n"),
+          todo.map((l, i) => `${i + 1}. ${l.name}, ${l.quantity === null ? "uten mengde (prisen for det en familie vanligvis kjøper)" : `målt i ${toBase(l.quantity, l.unit).base}`}`).join("\n"),
+          history.length ? `Kvitteringer (dato | butikk | vare | mengde | pris | tilbud):\n${history.slice(0, 600).join("\n")}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
       },
     ],
     output_config: { format: zodOutputFormat(PriceSchema) },
   });
   await record(response.usage, response.model);
-  if (response.stop_reason === "refusal" || !response.parsed_output) throw new AiUnavailable("Claude klarte ikke prissjekken denne gangen. Prøv igjen.");
-  return response.parsed_output;
+  if (response.stop_reason === "refusal" || !response.parsed_output) throw new AiUnavailable("Claude fant ikke prisene denne gangen.");
+  const answers = new Map(response.parsed_output.priser.map((p) => [p.nr, p]));
+  await savePrices(
+    admin,
+    ctx.householdId,
+    todo.map((l, i) => {
+      const a = answers.get(i + 1);
+      const { base } = toBase(l.quantity, l.unit);
+      // Without a pack size a measured amount can't be priced.
+      const ok = a?.pris != null && a.pris > 0 && a.pris < 5000 && (base === "" || (a.pakke != null && a.pakke > 0));
+      return { name: l.name, base, product: a?.produkt ?? null, packPrice: ok ? a!.pris : null, packAmount: ok && base !== "" ? a!.pakke : null, source: "anslag" as const };
+    }),
+  );
+}
+
+const SavingSchema = z.object({
+  forslag: z
+    .array(
+      z.object({
+        nr: z.number().int().describe("Nummeret på varen på listen"),
+        gjor: z.enum(["dropp", "bytt"]),
+        til: z.string().nullable().describe("Ny vare med mengde først når den skal byttes, f.eks. «500 g gulrøtter»"),
+        sparer: z.number().describe("Omtrent hvor mange kroner det sparer"),
+        hvorfor: z.string().describe("Høyst ti ord"),
+      }),
+    )
+    .describe("Høyst 3 forslag, det som sparer mest først"),
+});
+export type Saving = { itemId: string; name: string; replaceWith: string | null; saves: number; why: string };
+
+/** "Se hva vi kan spare": at most three things to drop or swap. Only when they ask. */
+export async function suggestSavings(admin: SupabaseClient, ctx: Ctx, items: (PriceLine & { id: string; note: string | null; cost: number | null })[], diet: string | null): Promise<Saving[]> {
+  if (!items.length) return [];
+  const { client, record } = await aiSession(admin, { ...ctx, feature: "savings" });
+  const response = await client.messages.parse({
+    model: AI_MODEL_LIGHT,
+    max_tokens: 3000,
+    system: `Du hjelper en familie i Oslo å spare litt på ukens handleliste hos Oda uten at maten blir kjedelig.
+Foreslå høyst tre varer som kan droppes eller byttes i noe rimeligere som gjør samme nytte. Foreslå bare det som faktisk monner (minst 15 kr hver).
+Ikke dropp noe en middag er avhengig av, ikke rør bleier og annet barnet trenger, og ikke foreslå noe som bryter med kostholdet deres.
+Finner du ikke tre gode forslag, gi færre. Skriv kort og på norsk.${diet ? `\nKosthold: ${diet}` : ""}`,
+    messages: [
+      {
+        role: "user",
+        content: items
+          .map((i, n) => `${n + 1}. ${i.quantity ? `${i.quantity} ${i.unit ?? ""} `.replace(/\s+/g, " ") : ""}${i.name}${i.cost !== null ? `, ca. ${Math.round(i.cost)} kr` : ""}${i.note ? ` (${i.note})` : ""}`)
+          .join("\n"),
+      },
+    ],
+    output_config: { format: zodOutputFormat(SavingSchema) },
+  });
+  await record(response.usage, response.model);
+  if (response.stop_reason === "refusal" || !response.parsed_output) throw new AiUnavailable("Claude fant ingen forslag denne gangen. Prøv igjen.");
+  return response.parsed_output.forslag
+    .filter((f) => items[f.nr - 1] && (f.gjor === "dropp" || f.til?.trim()))
+    .slice(0, 3)
+    .map((f) => ({
+      itemId: items[f.nr - 1].id,
+      name: items[f.nr - 1].name,
+      replaceWith: f.gjor === "bytt" ? f.til!.trim() : null,
+      saves: Math.max(0, Math.round(f.sparer)),
+      why: f.hvorfor,
+    }));
+}
+
+const DietSchema = z.object({ passer_ikke: z.array(z.number().int()).describe("Numrene på rettene som bryter med kostholdet") });
+
+/** Which of these dishes go against what the family has written about their diet. */
+export async function dietConflicts(admin: SupabaseClient, ctx: Ctx, dishes: { title: string; ingredients: string[] }[], diet: string): Promise<Set<number>> {
+  const { client, record } = await aiSession(admin, { ...ctx, feature: "diet_check" });
+  const response = await client.messages.parse({
+    model: AI_MODEL_LIGHT,
+    max_tokens: 1500,
+    system: "Du sjekker om middager bryter med det en familie har skrevet om kostholdet sitt (allergier, ting de ikke spiser). Ta bare med retter som tydelig bryter med det.",
+    messages: [{ role: "user", content: `Kosthold: ${diet}\n\n${dishes.map((d, i) => `${i}. ${d.title}: ${d.ingredients.join(", ")}`).join("\n")}` }],
+    output_config: { format: zodOutputFormat(DietSchema) },
+  });
+  await record(response.usage, response.model);
+  return new Set(response.parsed_output?.passer_ikke ?? []);
 }
 
 const IdeaSchema = z.object({

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChefHat, ChevronRight, Gift, Repeat, ShoppingCart, TrendingDown } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronRight, Gift, Repeat, ShoppingBasket, ShoppingCart, TrendingDown } from "lucide-react";
 import { daysUntil, describeLeft } from "@/lib/wishes/needed";
 import { formatDay } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
@@ -9,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatLongDate, greeting, todayInOslo } from "@/lib/dates";
 import { describeTime } from "@/lib/recipes/time";
-import { dinnerTitle, todaySummary } from "@/lib/today";
+import { dinnerTitle, todaySummary, weekShop } from "@/lib/today";
 import type { HouseholdEvent } from "@/lib/calendar/server";
 import { TodayTasks } from "./today-tasks";
 import { QuickAdd } from "./quick-add";
@@ -31,6 +31,7 @@ export default async function TodayPage() {
     supabase.from("calendar_feeds").select("id", { count: "exact", head: true }),
     loadRunningLow(supabase, profile.household_id, today, 5),
   ]);
+  const shop = await weekShop(supabase, profile.household_id, today);
   const time = describeTime(s.dinner?.recipe?.total_minutes ?? null, s.dinner?.recipe?.active_minutes ?? null);
   const tomorrow = dinnerTitle(s.dinnerTomorrow);
 
@@ -40,6 +41,17 @@ export default async function TodayPage() {
       <div className="space-y-6 px-5 pb-10">
         <QuickAdd claude={hasAnthropicKey()} />
         <PushSetup compact />
+
+        {shop && (
+          <Link href={shop.href} className="flex items-center gap-3 rounded-lg border border-border bg-accent-soft p-4 active:opacity-80">
+            <ShoppingBasket className="size-5 shrink-0" strokeWidth={1.5} />
+            <span className="flex-1">
+              <span className="block font-medium">{shop.title}</span>
+              <span className="block text-sm text-muted-foreground">{shop.text}</span>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" strokeWidth={1.5} />
+          </Link>
+        )}
 
         <Section title="Middag" href="/mat" icon={<ChefHat />}>
           {s.dinner ? (

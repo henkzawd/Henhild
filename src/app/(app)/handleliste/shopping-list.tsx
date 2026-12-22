@@ -33,8 +33,10 @@ import {
   saveQueue,
   type QueuedOp,
 } from "@/lib/shopping/offline";
-import { PriceCheckPanel } from "./price-check";
-import { OdaButton } from "./oda-button";
+import { WeekSteps } from "@/components/week-steps";
+import { OdaHelp, OrderBar, OrderDone, type OrderInfo } from "./order-bar";
+import { useWeekSum, WeekSum, type WeekInfo } from "./week-sum";
+import { addFixedNow, makeFixed } from "./week-actions";
 import { RunningLowList, type RunningLowItem } from "./snart-tomt/running-low-list";
 import { cn } from "@/lib/utils";
 import {
@@ -61,6 +63,9 @@ export type Item = {
   checked: boolean;
   checked_at: string | null;
   created_at: string;
+  /** Set once it was part of an order marked "Bestilt": then it is off the list. */
+  order_id?: string | null;
+  fixed?: boolean;
 };
 export type ListInfo = { id: string; name: string };
 type Category = { slug: string; name: string; store_order: number };
@@ -77,6 +82,12 @@ type Props = {
   runningLow?: RunningLowItem[];
   templates: { id: string; name: string }[];
   ai?: boolean;
+  week: WeekInfo;
+  order: OrderInfo;
+  /** The menu for the week is approved and not ordered yet. */
+  menuReady: boolean;
+  /** Fixed items that are due but not on the list, in a week without an approved menu. */
+  fixedWaiting: number;
   /** Names of saved fast orders ("Grønn smoothie"): typing one adds its ingredients. */
   fastOrders?: string[];
 };
@@ -85,7 +96,7 @@ type Props = {
 const FAST = "__fast";
 
 const COLUMNS =
-  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at";
+  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at, order_id, fixed";
 
 function isNetworkError(message: string | undefined) {
   return !navigator.onLine || /fetch|network|load failed/i.test(message ?? "");
@@ -102,22 +113,21 @@ export function ShoppingList(props: Props) {
   const [store, setStore] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showChecked, setShowChecked] = useState(false);
-  const flushing = useRef(false);
+  const flushing = useRef<Promise<void> | null>(null);
 
   // Keep a copy on the phone for offline use.
   useEffect(() => cacheItems(listId, items), [listId, items]);
 
   const refetch = useCallback(async () => {
-    const { data, error } = await supabase.from("shopping_items").select(COLUMNS).eq("list_id", listId).order("created_at");
+    const { data, error } = await supabase.from("shopping_items").select(COLUMNS).eq("list_id", listId).is("order_id", null).order("created_at");
     if (error || !data) return;
     // Changes not yet sent still apply on top of what the server knows.
     setItems(loadQueue().reduce(applyOp, data as Item[]));
   }, [supabase, listId]);
 
-  const flush = useCallback(async () => {
-    if (flushing.current) return;
-    flushing.current = true;
-    try {
+  // One at a time; whoever asks while it is running waits for the same round.
+  const flush = useCallback(() => {
+    flushing.current ??= (async () => {
       let queue = loadQueue();
       while (queue.length) {
         const op = queue[0];
@@ -129,13 +139,15 @@ export function ShoppingList(props: Props) {
               ? await table.update(op.patch).eq("id", op.id)
               : await table.delete().in("id", op.ids);
         if (error && isNetworkError(error.message)) break; // try again when back online
-        queue = queue.slice(1);
+        // Read again: more changes may have been queued while this one was being sent.
+        queue = loadQueue().slice(1);
         saveQueue(queue);
       }
       setPending(queue.length);
-    } finally {
-      flushing.current = false;
-    }
+    })().finally(() => {
+      flushing.current = null;
+    });
+    return flushing.current;
   }, [supabase]);
 
   const run = useCallback(
@@ -179,6 +191,7 @@ export function ShoppingList(props: Props) {
         }
         const row = payload.new as Item;
         if (row.list_id !== listId) return;
+        if (row.order_id) return setItems((current) => current.filter((i) => i.id !== row.id));
         setItems((current) =>
           current.some((i) => i.id === row.id) ? current.map((i) => (i.id === row.id ? row : i)) : [...current, row],
         );
@@ -259,7 +272,8 @@ export function ShoppingList(props: Props) {
   const toggle = (item: Item) =>
     run({ kind: "update", id: item.id, patch: { checked: !item.checked, checked_at: item.checked ? null : new Date().toISOString() } });
 
-  const open = items.filter((i) => !i.checked && !i.optional);
+  const open = useMemo(() => items.filter((i) => !i.checked && !i.optional), [items]);
+  const sum = useWeekSum(props.week, open, props.isMainList && !!props.ai && online);
   const optional = items.filter((i) => !i.checked && i.optional);
   const checked = items
     .filter((i) => i.checked)
@@ -274,8 +288,14 @@ export function ShoppingList(props: Props) {
   const uncategorized = open.filter((i) => !categories.some((c) => c.slug === i.category));
   if (uncategorized.length) grouped.push({ slug: "annet", name: "Annet", store_order: 999, items: uncategorized });
 
+  const reload = () => {
+    router.refresh();
+    void refetch();
+  };
+
   const rowProps = {
     categories,
+    canFix: props.isMainList && online,
     store,
     openId,
     setOpenId,
@@ -320,6 +340,26 @@ export function ShoppingList(props: Props) {
 
       {!store && props.lists.length > 0 && <ListTabs lists={props.lists} activeId={listId} />}
 
+      {!store && props.isMainList && props.menuReady && open.length > 0 && (
+        <div className="mb-3 px-5">
+          <WeekSteps step={2} />
+        </div>
+      )}
+      {!store && props.isMainList && props.order.last && <OrderDone order={props.order.last} left={open.length} onChanged={reload} />}
+      {!store && props.isMainList && (
+        <WeekSum
+          week={props.week}
+          sum={sum}
+          listId={listId}
+          ai={!!props.ai && online}
+          onDrop={(id) => rowProps.remove(id)}
+          onSwap={(id, to) => {
+            rowProps.remove(id);
+            addText(to);
+          }}
+        />
+      )}
+
       {!online && (
         <p className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
           <CloudOff className="size-4 shrink-0" />
@@ -333,6 +373,15 @@ export function ShoppingList(props: Props) {
         compact={store}
       />
       <div className="px-5">{quick.status}</div>
+
+      {!store && props.fixedWaiting > 0 && (
+        <p className="mt-3 px-5 text-sm text-muted-foreground">
+          {props.fixedWaiting} {props.fixedWaiting === 1 ? "fast vare" : "faste varer"} kommer på lista når menyen er godkjent.{" "}
+          <button type="button" className="underline" onClick={() => void addFixedNow().then(reload)}>
+            Legg til nå
+          </button>
+        </p>
+      )}
 
       {!store && again.length > 0 && (
         <section className="mt-3 px-5">
@@ -442,8 +491,10 @@ export function ShoppingList(props: Props) {
         )}
       </div>
 
-      {!store && props.ai && open.length > 0 && <PriceCheckPanel listId={listId} />}
-      {!store && props.isMainList && open.length > 0 && <OdaButton />}
+      {!store && props.isMainList && online && (
+        <OrderBar estimate={sum.total} count={sum.lines.length} order={props.order} beforeOrder={flush} onChanged={reload} />
+      )}
+      {!store && props.isMainList && open.length > 0 && <OdaHelp />}
 
       {!store && (
         <ListTools
@@ -451,10 +502,7 @@ export function ShoppingList(props: Props) {
           listName={activeList.name}
           isMainList={props.isMainList}
           templates={props.templates}
-          onChanged={() => {
-            router.refresh();
-            void refetch();
-          }}
+          onChanged={reload}
         />
       )}
     </div>
@@ -601,6 +649,7 @@ function useSwipe(onSwipe: () => void) {
 function Row({
   item,
   categories,
+  canFix,
   store,
   openId,
   setOpenId,
@@ -610,6 +659,7 @@ function Row({
 }: {
   item: Item;
   categories: Category[];
+  canFix: boolean;
   store: boolean;
   openId: string | null;
   setOpenId: (id: string | null) => void;
@@ -700,6 +750,23 @@ function Row({
             >
               <ExternalLink className="size-4" /> Søk i Oda
             </a>
+            {canFix && !item.fixed && (
+              <button
+                type="button"
+                onClick={() => {
+                  update(item.id, { fixed: true });
+                  void makeFixed(item.name, item.quantity, item.unit);
+                }}
+                className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3"
+              >
+                <Repeat className="size-4" /> Gjør til fast vare
+              </button>
+            )}
+            {canFix && item.fixed && (
+              <Link href="/handleliste/snart-tomt" className="inline-flex h-10 items-center gap-2 px-1 text-muted-foreground underline">
+                Fast vare, hver uke eller sjeldnere
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => update(item.id, { optional: true })}

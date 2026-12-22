@@ -1,6 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildShoppingFromMenu, type MenuEntryInput, type MenuIngredient } from "./from-menu";
+import { addDays, todayInOslo } from "@/lib/dates";
+import { categorize } from "./categorize";
+import { fixedIsDue, withFixed, type FixedStaple } from "./fixed";
+import { buildShoppingFromMenu, type MenuEntryInput, type MenuIngredient, type ShoppingDraft } from "./from-menu";
+import { normalizeName } from "./running-low";
 
 /** The household's main list (first one). Creates it if the household has none. */
 export async function mainListId(supabase: SupabaseClient, householdId?: string): Promise<string | null> {
@@ -23,67 +27,155 @@ export async function mainListId(supabase: SupabaseClient, householdId?: string)
 
 type PlanRow = {
   id: string;
+  household_id: string;
   entries: {
+    title: string | null;
     adults: number;
     children: number;
+    extra_portions: number;
+    items: string[] | null;
     include_optional: boolean;
     chosen_alternatives: Record<string, number> | null;
     recipe: { title: string; base_servings: number; ingredients: MenuIngredient[] } | null;
   }[];
 };
 
+/** A week's dinners, ready for buildShoppingFromMenu. */
+export async function planForShopping(supabase: SupabaseClient, planId: string) {
+  const { data } = await supabase
+    .from("meal_plans")
+    .select(
+      "id, household_id, entries:meal_plan_entries(title, adults, children, extra_portions, items, include_optional, chosen_alternatives, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)))",
+    )
+    .eq("id", planId)
+    .maybeSingle();
+  if (!data) return null;
+  const plan = data as unknown as PlanRow;
+  const entries: MenuEntryInput[] = plan.entries
+    .filter((e) => e.recipe || e.items?.length)
+    .map((e) => ({
+      recipeTitle: e.recipe?.title ?? e.title ?? "middag",
+      baseServings: Number(e.recipe?.base_servings ?? 0),
+      adults: e.adults,
+      children: e.children,
+      extraPortions: Number(e.extra_portions ?? 0),
+      includeOptional: e.include_optional,
+      chosenAlternatives: e.chosen_alternatives ?? {},
+      ingredients: (e.recipe?.ingredients ?? []).map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) })),
+      items: e.recipe ? [] : (e.items ?? []),
+    }));
+  return { householdId: plan.household_id, entries };
+}
+
+/** Fixed items ("Faste varer") that are due for the coming order. */
+export async function dueFixedStaples(supabase: SupabaseClient, householdId: string, today = todayInOslo()): Promise<FixedStaple[]> {
+  const { data } = await supabase
+    .from("staples")
+    .select("name, quantity, unit, interval_days")
+    .eq("household_id", householdId)
+    .eq("fixed", true)
+    .eq("buy_where", "liste");
+  const fixed = ((data ?? []) as FixedStaple[]).map((f) => ({ ...f, quantity: f.quantity === null ? null : Number(f.quantity) }));
+  if (!fixed.some((f) => (f.interval_days ?? 7) > 7)) return fixed;
+  const { data: log } = await supabase
+    .from("purchase_log")
+    .select("name, purchased_at")
+    .eq("household_id", householdId)
+    .gte("purchased_at", `${addDays(today, -60)}T00:00:00Z`)
+    .order("purchased_at", { ascending: false })
+    .limit(2000);
+  const last = new Map<string, string>();
+  for (const r of log ?? []) {
+    const key = normalizeName(r.name as string);
+    if (!last.has(key)) last.set(key, todayInOslo(new Date(r.purchased_at as string)));
+  }
+  return fixed.filter((f) => fixedIsDue(f, last.get(normalizeName(f.name)) ?? null, today));
+}
+
+const fixedDraft = (f: FixedStaple): ShoppingDraft => ({
+  name: f.name,
+  quantity: f.quantity,
+  unit: f.unit,
+  category: categorize(f.name),
+  optional: false,
+  alternatives: null,
+  note: "Fast vare",
+});
+
 /**
  * Replaces the not-yet-bought items that came from this menu with a fresh, merged list.
- * Safe to run again after the menu changes.
+ * Safe to run again after the menu changes. With addFixed (when the menu is approved) the fixed items that are
+ * due come along; later runs only keep those still on the list, so one that was removed stays removed.
  */
 export async function syncMenuToList(
   supabase: SupabaseClient,
   planId: string,
   source: "menu" | "claude" = "menu",
   householdId?: string,
-): Promise<{ added: number } | { error: string }> {
-  const { data, error } = await supabase
-    .from("meal_plans")
-    .select(
-      "id, entries:meal_plan_entries(adults, children, include_optional, chosen_alternatives, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)))",
-    )
-    .eq("id", planId)
-    .single();
-  if (error || !data) return { error: "Fant ikke ukesmenyen." };
-  const plan = data as unknown as PlanRow;
-
-  const entries: MenuEntryInput[] = plan.entries
-    .filter((e) => e.recipe)
-    .map((e) => ({
-      recipeTitle: e.recipe!.title,
-      baseServings: Number(e.recipe!.base_servings),
-      adults: e.adults,
-      children: e.children,
-      includeOptional: e.include_optional,
-      chosenAlternatives: e.chosen_alternatives ?? {},
-      ingredients: e.recipe!.ingredients.map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) })),
-    }));
-
-  const listId = await mainListId(supabase, householdId);
+  options: { addFixed?: boolean } = {},
+): Promise<{ added: number; fixed: number } | { error: string }> {
+  const plan = await planForShopping(supabase, planId);
+  if (!plan || (householdId && plan.householdId !== householdId)) return { error: "Fant ikke ukesmenyen." };
+  const listId = await mainListId(supabase, plan.householdId);
   if (!listId) return { error: "Fant ingen handleliste." };
 
+  const { data: openRows } = await supabase
+    .from("shopping_items")
+    .select("name, quantity, unit, fixed, meal_plan_id, source, optional")
+    .eq("list_id", listId)
+    .eq("checked", false);
+  const open = (openRows ?? []) as { name: string; quantity: number | null; unit: string | null; fixed: boolean; meal_plan_id: string | null; source: string; optional: boolean }[];
+  const names = (rows: { name: string }[]) => new Set(rows.map((r) => normalizeName(r.name)));
+
+  let fixed: FixedStaple[];
+  if (options.addFixed) {
+    // Already on the list by hand (or from another week): not added twice.
+    const have = names(open.filter((i) => i.meal_plan_id !== planId && !i.optional));
+    fixed = (await dueFixedStaples(supabase, plan.householdId)).filter((f) => !have.has(normalizeName(f.name)));
+  } else {
+    const kept = open.filter((i) => i.fixed && i.meal_plan_id === planId);
+    const { data: staples } = kept.length
+      ? await supabase.from("staples").select("name, quantity, unit, interval_days").eq("household_id", plan.householdId).eq("fixed", true)
+      : { data: [] };
+    fixed = kept.map((i) => {
+      const staple = ((staples ?? []) as FixedStaple[]).find((s) => normalizeName(s.name) === normalizeName(i.name));
+      // A line of its own keeps the amount they may have changed; a merged one is worked out again.
+      const base = i.source === "app" || !staple ? i : staple;
+      return { name: i.name, quantity: base.quantity === null ? null : Number(base.quantity), unit: base.unit, interval_days: null };
+    });
+  }
+
   await supabase.from("shopping_items").delete().eq("meal_plan_id", planId).eq("checked", false);
-  const drafts = buildShoppingFromMenu(entries);
+  const drafts = withFixed(buildShoppingFromMenu(plan.entries), fixed, fixedDraft);
   if (drafts.length) {
-    const { error: insertError } = await supabase
-      .from("shopping_items")
-      .insert(
-        drafts.map((d) => ({
-          ...d,
-          list_id: listId,
-          meal_plan_id: planId,
-          source,
-          ...(householdId ? { household_id: householdId } : {}),
-        })),
-      );
+    const { error: insertError } = await supabase.from("shopping_items").insert(
+      drafts.map((d) => ({
+        ...d,
+        list_id: listId,
+        meal_plan_id: planId,
+        // Fixed items of their own count as ordinary buys, so the app keeps learning their rhythm.
+        source: d.fixed && d.note === "Fast vare" ? "app" : source,
+        ...(householdId ? { household_id: householdId } : {}),
+      })),
+    );
     if (insertError) return { error: "Kunne ikke lage handlelisten." };
   }
-  return { added: drafts.filter((d) => !d.optional).length };
+  return { added: drafts.filter((d) => !d.optional).length, fixed: fixed.length };
+}
+
+/** A week without a menu: just the fixed items. */
+export async function addFixedWithoutMenu(supabase: SupabaseClient, householdId: string) {
+  const listId = await mainListId(supabase, householdId);
+  if (!listId) return 0;
+  const { data: open } = await supabase.from("shopping_items").select("name").eq("list_id", listId).eq("checked", false).eq("optional", false);
+  const have = new Set((open ?? []).map((i) => normalizeName(i.name as string)));
+  const fixed = (await dueFixedStaples(supabase, householdId)).filter((f) => !have.has(normalizeName(f.name)));
+  if (fixed.length) {
+    await supabase
+      .from("shopping_items")
+      .insert(fixed.map((f) => ({ ...fixedDraft(f), fixed: true, list_id: listId, household_id: householdId, source: "app" })));
+  }
+  return fixed.length;
 }
 
 /**

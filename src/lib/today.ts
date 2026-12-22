@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays } from "@/lib/dates";
+import { addDays, mondayOf } from "@/lib/dates";
+import { shopWeek } from "@/lib/shopping/prices-server";
 import { TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
 import { bucketOf } from "@/lib/tasks/group";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
@@ -96,6 +97,23 @@ export async function todaySummary(
 type Renewal = { id: string; name: string; amount_nok: number; billing: string; next_charge: string | null; binding_until: string | null };
 type NeededWish = { id: string; title: string; needed_by: string; last_price: number | null; last_store: string | null; lowest_90d: number | null };
 type PriceAlert = { id: string; title: string; last_price: number | null; last_store: string | null; target_price: number | null; deal_note: string | null; alerted_at: string };
+
+/** The next step in the week's shop, for «I dag»: the menu to approve, or the list to order. Null when there is nothing to do. */
+export async function weekShop(supabase: SupabaseClient, householdId: string, today: string) {
+  const week = await shopWeek(supabase, householdId, today);
+  const { data: plan } = await supabase
+    .from("meal_plans")
+    .select("status, entries:meal_plan_entries(id)")
+    .eq("household_id", householdId)
+    .eq("week_start", week)
+    .maybeSingle();
+  const dinners = (plan?.entries as unknown[] | undefined)?.length ?? 0;
+  if (!plan || !dinners) return null;
+  const when = week === mondayOf(today) ? "denne uka" : "neste uke";
+  if (plan.status === "draft") return { href: "/mat", title: `Menyen for ${when} er klar`, text: `${dinners} middager. Se over og godkjenn.` };
+  if (plan.status === "approved") return { href: "/handleliste", title: `Handlelisten for ${when} er klar`, text: "Se over og bestill på Oda." };
+  return null;
+}
 
 export function dinnerTitle(d: Dinner) {
   return d?.recipe?.title ?? d?.title ?? null;
