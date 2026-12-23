@@ -1,6 +1,7 @@
 // Runs new files in supabase/migrations against the live database through the Supabase Management API.
 // Used by .github/workflows/database.yml. Needs SUPABASE_ACCESS_TOKEN (a personal access token) and SUPABASE_PROJECT_REF.
-// Migrations that were run by hand earlier fail with "already exists"; those are recorded as done and skipped.
+// The first migrations were run by hand and fail with "already exists"; those are recorded as done and skipped.
+// In a newer file the same message means that nothing in it was saved (one transaction), so it must stop the run.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -37,6 +38,7 @@ await query(`
 `);
 const done = new Set((await query("select name from public.app_migrations")).map((r) => r.name));
 
+const LAST_BY_HAND = "20261217000008_wishlist.sql";
 const dir = "supabase/migrations";
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
 let ran = 0;
@@ -50,7 +52,7 @@ for (const file of files) {
     ran++;
   } catch (err) {
     const message = String(err.message);
-    if (/already exists/i.test(message)) {
+    if (file <= LAST_BY_HAND && /already exists/i.test(message)) {
       await query(`insert into public.app_migrations (name, note) values (${quote(file)}, 'fantes fra før') on conflict do nothing`);
       console.log(`Fantes fra før: ${file}`);
       continue;
