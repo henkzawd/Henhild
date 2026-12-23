@@ -6,6 +6,7 @@ import { TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
 import { bucketOf } from "@/lib/tasks/group";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
 import { isOnDay } from "@/lib/calendar/parse";
+import { upcomingCharge, type Billing } from "@/lib/subscriptions";
 
 export type Dinner = {
   title: string;
@@ -14,20 +15,19 @@ export type Dinner = {
 } | null;
 
 /**
- * Everything "I dag" shows, for one person: today's dinner, tasks that are due (or overdue),
- * calendar events today and tomorrow, and how much is left on the shopping list.
+ * Everything "I dag" shows, for one person: today's dinner, tasks that are due (or overdue), and how much is
+ * left on the shopping list. The calendars can be slow, so they are read on their own (todayEvents).
  * Works with both the signed-in client and the server client (morning push).
  */
 export async function todaySummary(
   supabase: SupabaseClient,
-  calendarClient: SupabaseClient,
   householdId: string,
   userId: string,
   today: string,
 ) {
   const tomorrow = addDays(today, 1);
   const soon = addDays(today, 14);
-  const [dinnerRes, tasksRes, shoppingRes, events, subsRes, wishesRes, neededRes] = await Promise.all([
+  const [dinnerRes, tasksRes, shoppingRes, subsRes, wishesRes, neededRes] = await Promise.all([
     supabase
       .from("meal_plan_entries")
       .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes)")
@@ -39,13 +39,11 @@ export async function todaySummary(
       .select("id", { count: "exact", head: true })
       .eq("household_id", householdId)
       .eq("checked", false),
-    householdEvents(calendarClient, householdId, today, tomorrow).catch(() => [] as HouseholdEvent[]),
     supabase
       .from("subscriptions")
       .select("id, name, amount_nok, billing, next_charge, binding_until")
       .eq("household_id", householdId)
-      .eq("active", true)
-      .or(`and(next_charge.gte.${today},next_charge.lte.${soon}),and(binding_until.gte.${today},binding_until.lte.${soon})`),
+      .eq("active", true),
     supabase
       .from("wishes")
       .select("id, title, last_price, last_store, target_price, deal_note, alerted_at")
@@ -77,12 +75,16 @@ export async function todaySummary(
     dinnerTomorrow: dinners.find((d) => d.date === tomorrow) ?? null,
     tasks,
     myTaskCount: tasks.filter((t) => !t.assignee_id || t.assignee_id === userId).length,
-    eventsToday: events.filter((e) => isOnDay(e, today)),
-    eventsTomorrow: events.filter((e) => isOnDay(e, tomorrow) && !isOnDay(e, today)),
     shoppingLeft: shoppingRes.count ?? 0,
     // Monthly subscriptions renew all the time, so only the bigger ones and binding periods are shown.
     renewals: ((subsRes.data ?? []) as Renewal[])
-      .map((r) => ({ ...r, amount_nok: Number(r.amount_nok) }))
+      .map((r) => ({
+        ...r,
+        amount_nok: Number(r.amount_nok),
+        next_charge: upcomingCharge(r.next_charge, r.billing, today),
+        binding_until: r.binding_until && r.binding_until >= today ? r.binding_until : null,
+      }))
+      .filter((r) => (r.next_charge && r.next_charge <= soon) || (r.binding_until && r.binding_until <= soon))
       .filter((r) => r.billing !== "month" && r.billing !== "week" ? true : !!r.binding_until && r.binding_until <= soon),
     priceAlerts: ((wishesRes.data ?? []) as PriceAlert[]).map((w) => ({ ...w, last_price: w.last_price === null ? null : Number(w.last_price) })),
     // "Trengs innen" within a month.
@@ -94,7 +96,17 @@ export async function todaySummary(
   };
 }
 
-type Renewal = { id: string; name: string; amount_nok: number; billing: string; next_charge: string | null; binding_until: string | null };
+/** Calendar events today and tomorrow. Needs the server client. */
+export async function todayEvents(admin: SupabaseClient, householdId: string, today: string) {
+  const tomorrow = addDays(today, 1);
+  const events = await householdEvents(admin, householdId, today, tomorrow).catch(() => [] as HouseholdEvent[]);
+  return {
+    today: events.filter((e) => isOnDay(e, today)),
+    tomorrow: events.filter((e) => isOnDay(e, tomorrow) && !isOnDay(e, today)),
+  };
+}
+
+type Renewal = { id: string; name: string; amount_nok: number; billing: Billing; next_charge: string | null; binding_until: string | null };
 type NeededWish = { id: string; title: string; needed_by: string; last_price: number | null; last_store: string | null; lowest_90d: number | null };
 type PriceAlert = { id: string; title: string; last_price: number | null; last_store: string | null; target_price: number | null; deal_note: string | null; alerted_at: string };
 

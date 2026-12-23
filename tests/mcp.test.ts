@@ -63,12 +63,35 @@ describe("MCP endpoint", () => {
       await rpc({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "legg_til_varer", arguments: { varer: ["2 l melk", "bananer"] } } })
     ).json();
     expect(res.result.isError).toBeUndefined();
-    const inserts = calls.filter((c) => c.table === "shopping_items" && c.op === "insert").map((c) => c.value as Record<string, unknown>);
+    const inserts = calls.filter((c) => c.table === "shopping_items" && c.op === "insert").flatMap((c) => c.value as Record<string, unknown>[]);
     expect(inserts.map((i) => [i.name, i.quantity, i.unit, i.source, i.household_id])).toEqual([
       ["Melk", 2, "l", "claude", "h"],
       ["Bananer", null, null, "claude", "h"],
     ]);
     expect(calls.some((c) => c.table === "activity_log" && (c.value as { source: string }).source === "claude")).toBe(true);
+  });
+
+  it("doesn't guess which item or task is meant", async () => {
+    tables.api_tokens = { id: "k", user_id: "u", household_id: "h" };
+    tables.shopping_lists = { id: "list" };
+    tables.shopping_items = [{ id: "1", name: "Kokosmelk" }, { id: "2", name: "Rømme" }];
+    calls.length = 0;
+    const call = async (name: string, args: unknown) => (await (await rpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name, arguments: args } })).json()).result;
+    const res = await call("huk_av_vare", { navn: "melk" });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toContain("Kokosmelk");
+    expect(calls.some((c) => c.table === "shopping_items")).toBe(false);
+
+    tables.tasks = [
+      { id: "a", title: "Vaske badet", is_private: false, created_by: "u" },
+      { id: "b", title: "Vaske bilen", is_private: false, created_by: "u" },
+      { id: "c", title: "Vaske overraskelsen", is_private: true, created_by: "someone else" },
+    ];
+    const task = await call("fullfor_oppgave", { tittel: "vaske" });
+    expect(task.isError).toBe(true);
+    expect(task.content[0].text).toContain("«Vaske badet», «Vaske bilen»");
+    expect(task.content[0].text).not.toContain("overraskelsen");
+    expect(calls.some((c) => c.table === "tasks")).toBe(false);
   });
 
   it("returns tool errors instead of failing", async () => {

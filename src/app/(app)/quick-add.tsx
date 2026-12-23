@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Mic, Plus, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { QuestionDialog, type Question } from "@/components/question-dialog";
 import { useDictation } from "@/components/use-dictation";
 import type { FollowUp } from "@/lib/ai/quick";
+import { useSafeTransition } from "@/components/safe-transition";
 import { quickAddAnything, saveSuggestedOrder, undoQuickAdd, type QuickResult } from "./quick-actions";
 
 /**
@@ -18,7 +19,7 @@ export function useQuickAdd() {
   const [undoId, setUndoId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<{ text: string; list: Question[]; onOk?: () => void } | null>(null);
   const [followUp, setFollowUp] = useState<FollowUp | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   const handle = (value: string, res: QuickResult, onOk?: () => void) => {
     if (res.ok === "ask") {

@@ -16,6 +16,7 @@ import {
   removeItems,
   removeTasks,
   swapDinner,
+  mayAsk,
 } from "@/lib/quick/changes";
 import { saveUndo, takeSnapshot } from "@/lib/quick/undo";
 import { ImportFailed, importRecipe } from "@/lib/recipes/import-server";
@@ -117,16 +118,21 @@ export async function quickAdd(
 ): Promise<
   { done: string[]; followUp: FollowUp | null; answer: string | null; undoId: string | null; questions?: undefined } | { questions: QuickQuestion[]; done?: undefined }
 > {
-  const { client, record } = await aiSession(admin, { householdId: ctx.householdId, userId: ctx.userId, feature: "quick" });
-  const { data: people } = await admin.from("profiles").select("id, display_name").eq("household_id", ctx.householdId);
-  const names = (people ?? []).map((p) => (p.display_name as string).split(" ")[0]);
-  const { data: saved } = await admin.from("quick_orders").select(QUICK_ORDER_COLUMNS).eq("household_id", ctx.householdId).order("name");
-  const orders = (saved ?? []) as QuickOrder[];
   const now = osloParts(new Date());
   const today = todayInOslo();
   const changeCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
-  const facts = await changeContext(changeCtx, today);
-  const extra = await questionFacts(changeCtx, facts, today);
+  // Everything at once, and without waiting for a slow calendar: someone is looking at the box.
+  const [{ client, record }, { data: people }, { data: saved }, { facts, extra }] = await Promise.all([
+    aiSession(admin, { householdId: ctx.householdId, userId: ctx.userId, feature: "quick" }),
+    admin.from("profiles").select("id, display_name").eq("household_id", ctx.householdId),
+    admin.from("quick_orders").select(QUICK_ORDER_COLUMNS).eq("household_id", ctx.householdId).order("name"),
+    changeContext(changeCtx, today, { quickly: true }).then(async (facts) => ({
+      facts,
+      extra: mayAsk([text, ...answers.map((a) => a.svar)].join(" ")) ? await questionFacts(changeCtx, facts, today) : "",
+    })),
+  ]);
+  const names = (people ?? []).map((p) => (p.display_name as string).split(" ")[0]);
+  const orders = (saved ?? []) as QuickOrder[];
 
   const response = await client.messages.create({
     model: AI_MODEL_LIGHT,
@@ -195,7 +201,7 @@ ${extra}`,
   // A copy of how things are now, so the change can be undone. Not needed when they only asked something.
   // New recipes are not part of the undo; they can be removed from the recipe itself.
   const changes = Object.entries(out).some(([k, v]) => !["svar", "sporsmal", "oppskrifter"].includes(k) && Array.isArray(v) && v.length > 0);
-  const snapshot = changes ? await takeSnapshot(admin, ctx.householdId, today) : null;
+  const snapshot = changes ? await takeSnapshot(admin, ctx.householdId, today).catch(() => null) : null;
 
   const toolCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
   const done: string[] = [];
@@ -208,7 +214,9 @@ ${extra}`,
   const replacements = out.bytt_varer.map((b) => b.til).filter(Boolean);
   if (replacements.length) {
     const res = await callTool(toolCtx, "legg_til_varer", { varer: replacements });
-    if (!res.isError) done.push(`la til ${list(replacements)}`);
+    const added = addedItems(res);
+    if (added.ok.length) done.push(`la til ${list(added.ok)}`);
+    done.push(...added.problem);
   }
   for (const date of out.fjern_middager) {
     const res = await removeDinner(changeCtx, facts, date);
@@ -256,7 +264,9 @@ ${extra}`,
   }
   if (out.varer.length) {
     const res = await callTool(toolCtx, "legg_til_varer", { varer: out.varer });
-    if (!res.isError) done.push(`la ${out.varer.length} ${out.varer.length === 1 ? "vare" : "varer"} på handlelisten`);
+    const added = addedItems(res);
+    if (added.ok.length) done.push(`la ${added.ok.length} ${added.ok.length === 1 ? "vare" : "varer"} på handlelisten`);
+    done.push(...added.problem);
   }
   for (const t of out.oppgaver) {
     const ansvarlig = t.ansvarlig === null || /^(meg|jeg)$/i.test(t.ansvarlig) ? ctx.firstName : t.ansvarlig;
@@ -276,7 +286,9 @@ ${extra}`,
   for (const f of out.faste) {
     if (f.ingredienser.length) {
       const res = await callTool(toolCtx, "legg_til_varer", { varer: f.ingredienser });
-      if (!res.isError) done.push(`la ingrediensene til ${f.navn.toLowerCase()} (${f.porsjoner} ${f.porsjoner === 1 ? "porsjon" : "porsjoner"})`);
+      const added = addedItems(res);
+      done.push(...added.problem);
+      if (added.ok.length) done.push(`la ingrediensene til ${f.navn.toLowerCase()} (${f.porsjoner} ${f.porsjoner === 1 ? "porsjon" : "porsjoner"})`);
     }
     if (f.lagre && f.ingredienser.length) {
       const existing = orders.find((o) => o.name.toLowerCase() === f.navn.trim().toLowerCase());
@@ -296,10 +308,6 @@ ${extra}`,
         };
       }
     }
-  }
-  for (const url of out.oppskrifter.slice(0, 3)) {
-    const res = await addRecipeFromLink(admin, ctx, url);
-    done.push(res);
   }
   const firsts = (people ?? []).map((p) => ({ id: p.id as string, first: (p.display_name as string).split(" ")[0] }));
   for (const e of out.nye_avtaler) {
@@ -322,7 +330,20 @@ ${extra}`,
   }
 
   const undoId = snapshot && done.length ? await saveUndo(admin, ctx, snapshot, done.join(", ")) : null;
+
+  // Last, after the undo is saved: reading a recipe page takes a while, and the other phone may be in use meanwhile.
+  for (const url of out.oppskrifter.slice(0, 3)) {
+    const res = await addRecipeFromLink(admin, ctx, url);
+    done.push(res);
+  }
   return { done, followUp, answer: out.svar?.trim() || null, undoId };
+}
+
+/** What "legg_til_varer" really saved, and a line about anything it didn't. */
+function addedItems(res: Awaited<ReturnType<typeof callTool>>): { ok: string[]; problem: string[] } {
+  if (res.isError) return { ok: [], problem: ["fikk ikke lagt varene på handlelisten, prøv igjen"] };
+  const out = JSON.parse(res.content[0].text) as { lagt_til: string[]; ikke_lagret?: string[] };
+  return { ok: out.lagt_til, problem: out.ikke_lagret?.length ? [`fikk ikke lagt til ${list(out.ikke_lagret)}, prøv igjen`] : [] };
 }
 
 /** Saves a recipe from a link and says how it went, in words for the box. */

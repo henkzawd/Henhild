@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { AiUnavailable } from "@/lib/ai/run";
 import { estimatePrices, suggestSavings, type Saving } from "@/lib/ai/groceries";
@@ -78,8 +79,8 @@ export async function markWeek(weekStart: string, kind: WeekKind | null) {
   const profile = await requireProfile();
   if (!DATE.test(weekStart) || (kind !== null && kind !== "besok" && kind !== "spesiell")) return;
   const supabase = await createClient();
-  if (kind) await supabase.from("week_marks").upsert({ household_id: profile.household_id, week_start: weekStart, kind }, { onConflict: "household_id,week_start" });
-  else await supabase.from("week_marks").delete().eq("household_id", profile.household_id).eq("week_start", weekStart);
+  if (kind) must(await supabase.from("week_marks").upsert({ household_id: profile.household_id, week_start: weekStart, kind }, { onConflict: "household_id,week_start" }));
+  else must(await supabase.from("week_marks").delete().eq("household_id", profile.household_id).eq("week_start", weekStart));
   refresh();
 }
 

@@ -1,8 +1,11 @@
 /* Familie service worker. Hand-written and small on purpose. */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGE_CACHE = `pages-${VERSION}`;
 const OFFLINE_URL = "/offline";
+// Money and settings are never kept on the phone.
+const PRIVATE = ["/budsjett", "/abonnementer", "/innstillinger"];
+const isPrivate = (path) => PRIVATE.some((p) => path === p || path.startsWith(`${p}/`));
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -40,8 +43,10 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(request).then((res) => {
-            const copy = res.clone();
-            caches.open(STATIC_CACHE).then((c) => c.put(request, copy));
+            if (res.ok) {
+              const copy = res.clone();
+              caches.open(STATIC_CACHE).then((c) => c.put(request, copy));
+            }
             return res;
           }),
       ),
@@ -54,18 +59,48 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok && !res.redirected) {
+          if (res.ok && !res.redirected && !isPrivate(url.pathname)) {
             const copy = res.clone();
             caches.open(PAGE_CACHE).then((c) => c.put(request, copy));
           }
           return res;
         })
-        .catch(() =>
-          caches.match(request).then((hit) => hit || caches.match(OFFLINE_URL)),
+        .catch(
+          async () =>
+            (await caches.match(request, { ignoreVary: true })) ||
+            // "/handleliste?liste=…" opens the list page that was kept.
+            (await caches.match(request, { ignoreVary: true, ignoreSearch: true })) ||
+            caches.match(OFFLINE_URL),
         ),
     );
   }
 });
+
+// Moving around inside the app never loads a whole page, so the list page asks to be kept, with everything it needs.
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "keep-page" || event.data.url !== "/handleliste") return;
+  event.waitUntil(keepPage(event.data.url).catch(() => {}));
+});
+
+async function keepPage(url) {
+  const pages = await caches.open(PAGE_CACHE);
+  const kept = await pages.match(url, { ignoreVary: true });
+  // The goods themselves are kept by the page; the frame around them only needs to be fairly new.
+  if (kept && Date.now() - Date.parse(kept.headers.get("date") || 0) < 60 * 60 * 1000) return;
+  const res = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+  if (!res.ok || res.redirected) return;
+  const html = await res.clone().text();
+  const assets = [...new Set(html.match(/\/_next\/static\/[^"'\\\s<>)]+/g) || [])];
+  const files = await caches.open(STATIC_CACHE);
+  await Promise.all(
+    assets.map(async (asset) => {
+      if (await caches.match(asset)) return;
+      const file = await fetch(asset);
+      if (file.ok) await files.put(asset, file);
+    }),
+  );
+  await pages.put(url, res);
+}
 
 // Reminders ---------------------------------------------------------------
 
@@ -105,7 +140,12 @@ self.addEventListener("notificationclick", (event) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ taskId: data.taskId, token: data.token, action: event.action, preset: "1h" }),
-      }).catch(() => self.clients.openWindow(data.url || "/oppgaver")),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error("Not saved");
+        })
+        // It wasn't saved, so open the task instead of letting them think it was.
+        .catch(() => self.clients.openWindow(data.url || "/oppgaver")),
     );
     return;
   }

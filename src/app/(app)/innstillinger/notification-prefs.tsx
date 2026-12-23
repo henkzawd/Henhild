@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useSafeTransition } from "@/components/safe-transition";
 import { setNotificationPrefs } from "./push-actions";
 
 type Prefs = { morning_brief_enabled: boolean; weekly_summary_enabled: boolean; notify_tasks: boolean };
@@ -13,7 +14,7 @@ const LABELS: { key: keyof Prefs; label: string; hint: string }[] = [
 
 export function NotificationPrefs({ initial }: { initial: Prefs }) {
   const [prefs, setPrefs] = useState(initial);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   return (
     <ul className="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
       {LABELS.map(({ key, label, hint }) => (
@@ -30,7 +31,10 @@ export function NotificationPrefs({ initial }: { initial: Prefs }) {
               onChange={(e) => {
                 const value = e.target.checked;
                 setPrefs((p) => ({ ...p, [key]: value }));
-                start(() => setNotificationPrefs({ [key]: value }));
+                start(
+                  () => setNotificationPrefs({ [key]: value }),
+                  () => setPrefs((p) => ({ ...p, [key]: !value })),
+                );
               }}
             />
           </label>

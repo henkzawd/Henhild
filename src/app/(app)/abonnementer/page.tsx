@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/session";
 import { todayInOslo } from "@/lib/dates";
-import { kr, monthlyAmount, SUBSCRIPTION_COLUMNS, type Subscription } from "@/lib/subscriptions";
+import { kr, monthlyAmount, SUBSCRIPTION_COLUMNS, upcomingCharge, type Subscription } from "@/lib/subscriptions";
 import type { BankAnalysis } from "@/lib/ai/bank";
 import { SubscriptionList } from "./subscription-list";
 import { BankUpload } from "./bank-upload";
@@ -24,7 +24,11 @@ export default async function SubscriptionsPage() {
     supabase.from("profiles").select("id, display_name").order("display_name"),
   ]);
   const members = (people ?? []).map((p) => ({ id: p.id as string, name: (p.display_name as string).split(" ")[0] }));
-  const subs = ((data ?? []) as Subscription[]).map((s) => ({ ...s, amount_nok: Number(s.amount_nok) }));
+  const subs = ((data ?? []) as Subscription[]).map((s) => ({
+    ...s,
+    amount_nok: Number(s.amount_nok),
+    next_charge: upcomingCharge(s.next_charge, s.billing, todayInOslo()),
+  }));
   const active = subs.filter((s) => s.active);
   const perMonth = active.reduce((sum, s) => sum + monthlyAmount(s.amount_nok, s.billing), 0);
   const latest = imports?.[0] ?? null;

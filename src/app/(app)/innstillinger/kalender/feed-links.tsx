@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSafeTransition } from "@/components/safe-transition";
 import { createIcsFeed } from "./actions";
 
 const KINDS = [
@@ -13,7 +14,7 @@ const KINDS = [
 export function FeedLinks({ active }: { active: string[] }) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <div className="space-y-3">

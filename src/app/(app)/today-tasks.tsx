@@ -1,36 +1,37 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { describeDue } from "@/lib/tasks/group";
+import { useSafeTransition } from "@/components/safe-transition";
 import { markDone } from "./oppgaver/actions";
 
-type Item = { id: string; title: string; due: string | null };
+type Item = { id: string; title: string; due: string | null; dueAt: string | null };
 
 /** Today's tasks with a quick "done" circle. */
 export function TodayTasks({ tasks, today }: { tasks: Item[]; today: string }) {
-  const [done, setDone] = useState<string[]>([]);
+  // Gone at once; comes back by itself if it can't be saved.
+  const [shown, hide] = useOptimistic(tasks, (list: Item[], id: string) => list.filter((t) => t.id !== id));
   const [message, setMessage] = useState<string | null>(null);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
 
   return (
     <>
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-        {tasks
-          .filter((t) => !done.includes(t.id))
-          .map((t) => (
+      {shown.length > 0 && (
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+          {shown.map((t) => (
             <li key={t.id} className="flex items-center gap-3 px-2 py-1">
               <button
                 aria-label={`Gjort: ${t.title}`}
                 className="grid size-11 shrink-0 place-items-center rounded-full active:bg-muted"
-                onClick={() => {
-                  setDone((d) => [...d, t.id]);
+                onClick={() =>
                   start(async () => {
-                    const res = await markDone(t.id);
+                    hide(t.id);
+                    const res = await markDone(t.id, t.dueAt);
                     setMessage(res.ok ? (res.message ?? null) : res.error);
-                  });
-                }}
+                  })
+                }
               >
                 <span className="grid size-6 place-items-center rounded-full border-2 border-border">
                   <Check className="size-3.5 opacity-0" />
@@ -42,7 +43,8 @@ export function TodayTasks({ tasks, today }: { tasks: Item[]; today: string }) {
               </Link>
             </li>
           ))}
-      </ul>
+        </ul>
+      )}
       {message && <p className="mt-2 text-sm text-muted-foreground">{message}</p>}
     </>
   );

@@ -1,8 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { cronSecret, safeEqual, sendPush } from "@/lib/push/server";
+import { cronSecret, deliverPush, safeEqual } from "@/lib/push/server";
 import { addDays, todayInOslo } from "@/lib/dates";
 import { osloParts } from "@/lib/tasks/recurrence";
-import { dinnerTitle, todaySummary } from "@/lib/today";
+import { dinnerTitle, todayEvents, todaySummary } from "@/lib/today";
 import { loadRunningLow } from "@/lib/shopping/running-low-server";
 import { daysUntil, describeLeft, neededReminder } from "@/lib/wishes/needed";
 
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
   // "Trengs innen": one line per household, a month and a week before the date, and on the day.
   const neededByHousehold = new Map<string, string>();
-  const remindedWishes: { id: string; stage: string }[] = [];
+  const remindedWishes: { id: string; stage: string; household: string }[] = [];
   const households = [...new Set((people ?? []).map((p) => p.household_id as string))];
   if (households.length) {
     const { data: wishes } = await admin
@@ -44,12 +44,14 @@ export async function POST(request: Request) {
       const line = `${w.title} trengs ${describeLeft(daysUntil(today, w.needed_by))}${price}`;
       const before = neededByHousehold.get(w.household_id);
       neededByHousehold.set(w.household_id, before ? `${before}; ${line}` : line);
-      remindedWishes.push({ id: w.id, stage });
+      remindedWishes.push({ id: w.id, stage, household: w.household_id });
     }
   }
 
   const lowByHousehold = new Map<string, string[]>();
-  for (const person of people ?? []) {
+  const missed = new Set<string>(); // households where someone did not get it
+  const told = new Set<string>();
+  const brief = async (person: { id: string; household_id: string }) => {
     if (!lowByHousehold.has(person.household_id)) {
       // Only things that ran low today, so the same item isn't repeated every morning.
       const low = await loadRunningLow(admin, person.household_id, today).catch(() => []);
@@ -58,14 +60,14 @@ export async function POST(request: Request) {
         low.filter((i) => i.daysSince === Math.max(1, Math.round(i.intervalDays * 0.85))).map((i) => i.name),
       );
     }
-    const s = await todaySummary(admin, admin, person.household_id, person.id, today);
+    const [s, events] = await Promise.all([todaySummary(admin, person.household_id, person.id, today), todayEvents(admin, person.household_id, today)]);
     const lines: string[] = [];
     const dinner = dinnerTitle(s.dinner);
     if (dinner) lines.push(`Middag: ${dinner}`);
     if (s.myTaskCount) lines.push(`${s.myTaskCount} ${s.myTaskCount === 1 ? "oppgave" : "oppgaver"} i dag`);
-    if (s.eventsToday.length) {
+    if (events.today.length) {
       lines.push(
-        s.eventsToday
+        events.today
           .slice(0, 3)
           .map((e) => `${e.time ?? ""} ${e.title}`.trim())
           .join(", "),
@@ -81,9 +83,24 @@ export async function POST(request: Request) {
     const low = lowByHousehold.get(person.household_id) ?? [];
     if (low.length) lines.push(`Snart tomt: ${low.slice(0, 3).join(", ")}`);
     if (renewingToday.length) lines.push(`Om to uker: ${renewingToday.map((r) => r.name).join(", ")}`);
-    if (!lines.length) continue; // Nothing worth a notification.
-    sent += await sendPush(admin, [person.id], { title: "I dag", body: lines.join(" · "), url: "/", tag: `morgen-${today}` });
+    if (!lines.length) return; // Nothing worth a notification.
+    const res = await deliverPush(admin, [person.id], { title: "I dag", body: lines.join(" · "), url: "/", tag: `morgen-${today}` });
+    sent += res.sent;
+    (res.unreached.length ? missed : told).add(person.household_id);
+  };
+  for (const person of (people ?? []) as { id: string; household_id: string }[]) {
+    try {
+      await brief(person);
+    } catch (err) {
+      // One person's trouble must not cost the other their morning message.
+      console.error("Morning brief failed", err);
+      missed.add(person.household_id);
+    }
   }
-  for (const r of remindedWishes) await admin.from("wishes").update({ needed_reminded: r.stage }).eq("id", r.id);
+  for (const r of remindedWishes) {
+    // Nobody got it: the same reminder comes again tomorrow.
+    if (missed.has(r.household) && !told.has(r.household)) continue;
+    await admin.from("wishes").update({ needed_reminded: r.stage }).eq("id", r.id);
+  }
   return Response.json({ sent });
 }

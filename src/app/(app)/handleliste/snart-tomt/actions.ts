@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { addDays, todayInOslo } from "@/lib/dates";
 import { mainListId } from "@/lib/shopping/server";
@@ -65,7 +66,7 @@ export async function markBought(name: string): Promise<Result> {
   });
   if (error) return { ok: false, error: "Kunne ikke lagre." };
   // Bought now, so any "Ikke nå" is no longer needed.
-  await admin.from("staples").update({ snoozed_until: null }).eq("household_id", profile.household_id).ilike("name", exact(name));
+  must(await admin.from("staples").update({ snoozed_until: null }).eq("household_id", profile.household_id).ilike("name", exact(name)));
   refresh();
   return { ok: true };
 }
@@ -75,10 +76,10 @@ export async function snoozeRunningLow(name: string, intervalDays: number): Prom
   await requireProfile();
   const { supabase, id } = await staple(name);
   if (!id) return { ok: false, error: "Kunne ikke lagre." };
-  await supabase
+  must(await supabase
     .from("staples")
     .update({ snoozed_until: addDays(todayInOslo(), snoozeDays(intervalDays)) })
-    .eq("id", id);
+    .eq("id", id));
   refresh();
   return { ok: true };
 }

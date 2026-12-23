@@ -37,6 +37,18 @@ export function itemKey(name: string, unit?: string | null) {
   return `${name.trim().toLowerCase()}|${(unit ?? "").toLowerCase()}`;
 }
 
+/** The same thing named several times becomes one line with the amounts added up. */
+export function mergeItems(items: QuickItem[]): QuickItem[] {
+  const merged = new Map<string, QuickItem>();
+  for (const item of items) {
+    const key = itemKey(item.name, item.unit);
+    const before = merged.get(key);
+    if (!before) merged.set(key, { ...item });
+    else if (item.quantity !== null) before.quantity = (before.quantity ?? 0) + item.quantity;
+  }
+  return [...merged.values()];
+}
+
 /** Oda has no public API for orders, so we link to a search for the item instead. */
 export function odaSearchUrl(name: string) {
   return `https://oda.com/no/search/products/?q=${encodeURIComponent(name)}`;

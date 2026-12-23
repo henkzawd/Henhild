@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Timer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useWakeLock } from "@/components/use-wake-lock";
 import { cn } from "@/lib/utils";
 
 export type CookIngredient = { id: string; amount: string; name: string; optional: boolean };
@@ -13,27 +14,6 @@ export function minutesIn(step: string): number | null {
   if (!m) return null;
   const n = Number(m[2] ?? m[1]);
   return /^t/i.test(m[3]) ? n * 60 : n;
-}
-
-/** Keeps the phone screen on while cooking, where the browser supports it. */
-function useWakeLock(active: boolean) {
-  useEffect(() => {
-    if (!active || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    const take = () =>
-      navigator.wakeLock
-        .request("screen")
-        .then((l) => (lock = l))
-        .catch(() => {});
-    take();
-    // The lock is dropped when the app is hidden; take it again when it comes back.
-    const onVisible = () => document.visibilityState === "visible" && take();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisible);
-      lock?.release().catch(() => {});
-    };
-  }, [active]);
 }
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

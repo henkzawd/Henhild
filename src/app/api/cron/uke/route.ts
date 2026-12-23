@@ -25,8 +25,12 @@ export async function POST(request: Request) {
   const { data: people } = await admin.from("profiles").select("id, household_id").eq("weekly_summary_enabled", true);
   let sent = 0;
   for (const person of people ?? []) {
-    const w = await weekSummary(admin, person.household_id, person.id, nextWeek, today);
-    sent += await sendPush(admin, [person.id], { title: "Neste uke", body: weekPushLine(w), url: "/uka", tag: `uke-${nextWeek}` });
+    try {
+      const w = await weekSummary(admin, person.household_id, person.id, nextWeek, today);
+      sent += await sendPush(admin, [person.id], { title: "Neste uke", body: weekPushLine(w), url: "/uka", tag: `uke-${nextWeek}` });
+    } catch (err) {
+      console.error("Weekly summary failed", err); // the other one still gets theirs
+    }
   }
   return Response.json({ sent });
 }

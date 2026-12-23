@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Minus, Plus } from "lucide-react";
@@ -9,12 +9,13 @@ import { formatDay } from "@/lib/dates";
 import { SIMPLE_DINNERS, type ExtraUse } from "@/lib/menu/leftovers";
 import type { PriceLine } from "@/lib/shopping/prices";
 import { cn } from "@/lib/utils";
+import { useSafeTransition } from "@/components/safe-transition";
 import { addMenuToShoppingList } from "../handleliste/actions";
 import { fillMissingPrices } from "../handleliste/week-actions";
 import { approveMenu, dinnerAlternatives, removeMenuEntry, setBigBatch, setDinner, setPeople, type ActionResult, type Alternative } from "./actions";
 
 export function WeekActions({ planId, status }: { planId: string; status: "draft" | "approved" }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useSafeTransition();
   const [message, setMessage] = useState<string | null>(null);
   const router = useRouter();
   return (
@@ -66,7 +67,7 @@ export function WeekActions({ planId, status }: { planId: string; status: "draft
 export function MenuPrices({ lines }: { lines: PriceLine[] }) {
   const router = useRouter();
   const asked = useRef(new Set<string>());
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const wanted = JSON.stringify(lines);
   useEffect(() => {
     // Once per thing, also when a dinner is swapped.
@@ -77,7 +78,7 @@ export function MenuPrices({ lines }: { lines: PriceLine[] }) {
       await fillMissingPrices(fresh).catch(() => null);
       router.refresh();
     });
-  }, [wanted, router]);
+  }, [wanted, router, start]);
   return busy ? <> · finner priser …</> : null;
 }
 
@@ -142,7 +143,7 @@ export function DayRow({ date, label, entry, children }: { date: string; label: 
 function DayPanel({ date, entry, onDone }: { date: string; entry: DayEntry | null; onDone: (message: string | null, close: boolean) => void }) {
   const [options, setOptions] = useState<Alternative[] | null>(null);
   const [page, setPage] = useState(0);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   useEffect(() => {
     let live = true;
@@ -275,7 +276,7 @@ export function GuestForm({ days }: { days: { id: string; date: string; adults: 
   const [adults, setAdults] = useState(4);
   const [kids, setKids] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   if (!days.length) return null;
   return (
     <div className="mt-3 space-y-3 rounded-lg border border-border bg-surface p-4 text-sm">

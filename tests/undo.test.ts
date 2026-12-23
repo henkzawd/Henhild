@@ -23,9 +23,9 @@ function fakeDb(tables: Record<string, Row[]>) {
         return { data: null, error: null };
       }
       if (op.kind === "insert") {
-        const row = { id: `new-${++seq}`, created_at: new Date().toISOString(), ...(op.values as Row) };
-        tables[table].push(row);
-        return { data: [row], error: null };
+        const added = [op.values!].flat().map((v) => ({ id: `new-${++seq}`, created_at: new Date().toISOString(), ...v }));
+        tables[table].push(...added);
+        return { data: added, error: null };
       }
       return { data: rows().map((r) => ({ ...r })), error: null };
     };
@@ -37,18 +37,11 @@ function fakeDb(tables: Record<string, Row[]>) {
       lte: (k: string, v: string) => (filters.push((r) => String(r[k]) <= v), q),
       lt: (k: string, v: string) => (filters.push((r) => String(r[k]) < v), q),
       in: (k: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[k])), q),
-      limit: () => q,
+      order: () => q,
+      range: () => q,
       delete: () => ((op = { kind: "delete" }), q),
       update: (v: Row) => ((op = { kind: "update", values: v }), q),
-      insert: (v: Row) => ((op = { kind: "insert", values: v }), q),
-      upsert: (vs: Row[]) => {
-        for (const v of vs) {
-          const existing = tables[table].find((r) => r.id === v.id);
-          if (existing) Object.assign(existing, v);
-          else tables[table].push({ ...v });
-        }
-        return Promise.resolve({ data: null, error: null });
-      },
+      insert: (v: Row | Row[]) => ((op = { kind: "insert", values: v }), q),
       single: () => Promise.resolve({ data: (run().data as Row[])[0] ?? null, error: null }),
       maybeSingle: () => Promise.resolve({ data: (run().data as Row[] | null)?.[0] ?? null, error: null }),
       then: (ok: (v: unknown) => unknown, fail: (e: unknown) => unknown) => Promise.resolve(run()).then(ok, fail),
@@ -92,5 +85,50 @@ describe("angre", () => {
     expect(db.meal_plan_entries.map((r) => r.id)).toEqual(["taco"]);
     // Only once, and only for the one who did it.
     expect((await undoQuick(admin, ctx, id!)).ok).toBe(false);
+  });
+
+  it("leaves what the other one has done since", async () => {
+    const h = "hh";
+    const db = {
+      shopping_items: [
+        { id: "egg", household_id: h, name: "Egg", quantity: 12, note: null, checked: false },
+        { id: "melk", household_id: h, name: "Melk", quantity: 1, note: null, checked: false },
+      ],
+      tasks: [{ id: "søppel", household_id: h, title: "Søppel", due_at: "a", assignee_id: "u1", completed_at: null }],
+      quick_undo: [],
+    } as Record<string, Row[]>;
+    const admin = fakeDb(db);
+    const ctx = { householdId: h, userId: "u1" };
+    const item = (id: string) => db.shopping_items.find((r) => r.id === id);
+
+    const snap = await takeSnapshot(admin, h, "2026-12-04");
+    // The box: more eggs, oat milk and rice, and moved a task. Meanwhile the other one added bread and bought the milk.
+    item("egg")!.quantity = 24;
+    db.shopping_items.push({ id: "havre", household_id: h, name: "Havremelk", checked: false, created_by: "u1" });
+    db.shopping_items.push({ id: "ris", household_id: h, name: "Ris", checked: false, created_by: "u1" });
+    db.shopping_items.push({ id: "brød", household_id: h, name: "Brød", checked: false, created_by: "u2" });
+    item("melk")!.checked = true;
+    db.tasks[0].due_at = "b";
+    const id = await saveUndo(admin, ctx, snap, "test");
+    // After it: the other one wrote a note on the eggs, bought the rice, moved the task again and added butter.
+    item("egg")!.note = "økologisk";
+    item("ris")!.checked = true;
+    db.tasks[0].due_at = "c";
+    db.shopping_items.push({ id: "smør", household_id: h, name: "Smør", checked: false, created_by: "u2" });
+
+    expect(await undoQuick(admin, ctx, id!)).toEqual({ ok: true });
+    expect(db.shopping_items.map((r) => r.id).sort()).toEqual(["brød", "egg", "melk", "ris", "smør"]);
+    expect(item("egg")).toMatchObject({ quantity: 12, note: "økologisk" });
+    expect(item("melk")!.checked).toBe(true);
+    expect(db.tasks[0].due_at).toBe("c");
+  });
+
+  it("never treats a failed read as something to remove", async () => {
+    const admin = { from: () => ({ select: () => ({ eq: () => failing }) }) } as unknown as SupabaseClient;
+    const failing: Record<string, unknown> = {};
+    for (const m of ["eq", "is", "gte", "lte", "order"]) failing[m] = () => failing;
+    failing.range = () => Promise.resolve({ data: null, error: { message: "nede" } });
+    await expect(takeSnapshot(admin, "hh", "2026-12-04")).rejects.toThrow();
+    expect(await saveUndo(admin, { householdId: "hh", userId: "u1" }, { today: "2026-12-04", tables: {} }, "test")).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ExternalLink, Gift, Plus, RefreshCw, TrendingDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type { Wish } from "@/lib/wishes/check";
 import { addDays, formatDay, todayInOslo } from "@/lib/dates";
 import { daysUntil, describeLeft } from "@/lib/wishes/needed";
+import { useSafeTransition } from "@/components/safe-transition";
 import { addManualPrice, checkPriceNow, deleteWish, saveWish, setWishStatus, type Result, type WishInput } from "./actions";
 import { PriceChart, type PricePoint } from "./price-chart";
 
@@ -29,6 +31,20 @@ export function WishList({
 }) {
   const [openId, setOpenId] = useState<string | null>(focusId);
   const [adding, setAdding] = useState(false);
+  const router = useRouter();
+  // New wishes whose first price is being found on the server. The page looks again until it is there.
+  const [searching, setSearching] = useState<string[]>([]);
+  const looking = searching.filter((id) => wishes.some((w) => w.id === id && !w.last_checked_at));
+  const isLooking = looking.length > 0;
+  useEffect(() => {
+    if (!isLooking) return;
+    const again = setInterval(() => router.refresh(), 5_000);
+    const giveUp = setTimeout(() => setSearching([]), 180_000);
+    return () => {
+      clearInterval(again);
+      clearTimeout(giveUp);
+    };
+  }, [isLooking, router]);
   // Things needed within a month come first, soonest at the top.
   const soon = addDays(todayInOslo(), 30);
   const urgent = (w: Wish) => (w.needed_by && w.needed_by <= soon ? w.needed_by : null);
@@ -40,7 +56,13 @@ export function WishList({
   return (
     <div className="space-y-4 px-5 pb-10">
       {adding ? (
-        <WishForm claude={claude} onDone={() => setAdding(false)} />
+        <WishForm
+          claude={claude}
+          onDone={(id) => {
+            setAdding(false);
+            if (id) setSearching((s) => [...s, id]);
+          }}
+        />
       ) : (
         <Button className="w-full" onClick={() => setAdding(true)}>
           <Plus /> Nytt ønske
@@ -55,7 +77,15 @@ export function WishList({
 
       <ul className="space-y-3">
         {active.map((w) => (
-          <WishCard key={w.id} wish={w} points={history[w.id] ?? []} open={openId === w.id} claude={claude} onToggle={() => setOpenId(openId === w.id ? null : w.id)} />
+          <WishCard
+            key={w.id}
+            wish={w}
+            points={history[w.id] ?? []}
+            open={openId === w.id}
+            claude={claude}
+            looking={looking.includes(w.id)}
+            onToggle={() => setOpenId(openId === w.id ? null : w.id)}
+          />
         ))}
       </ul>
 
@@ -76,11 +106,25 @@ export function WishList({
   );
 }
 
-function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; points: PricePoint[]; open: boolean; claude: boolean; onToggle: () => void }) {
+function WishCard({
+  wish: w,
+  points,
+  open,
+  claude,
+  looking,
+  onToggle,
+}: {
+  wish: Wish;
+  points: PricePoint[];
+  open: boolean;
+  claude: boolean;
+  looking: boolean;
+  onToggle: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [manual, setManual] = useState({ price: "", store: "" });
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const run = (fn: () => Promise<Result>) =>
     start(async () => {
       const res = await fn();
@@ -98,7 +142,7 @@ function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; poi
           <span className="block text-xs text-muted-foreground">
             {w.needed_by && <NeededBy date={w.needed_by} />}
             {w.priority === 1 && "Høy prioritet · "}
-            {w.last_checked_at ? `Sjekket ${ago(w.last_checked_at)}` : "Ikke sjekket ennå"} · {FREQ[w.check_frequency]}
+            {w.last_checked_at ? `Sjekket ${ago(w.last_checked_at)}` : looking ? "Finner pris …" : "Ikke sjekket ennå"} · {FREQ[w.check_frequency]}
           </span>
         </span>
         <span className="text-right">
@@ -195,7 +239,7 @@ function WishCard({ wish: w, points, open, claude, onToggle }: { wish: Wish; poi
   );
 }
 
-function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; initial?: Wish; claude: boolean; onDone: () => void }) {
+function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; initial?: Wish; claude: boolean; onDone: (searchingId?: string) => void }) {
   const [v, setV] = useState({
     title: initial?.title ?? "",
     url: initial?.url ?? "",
@@ -206,7 +250,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
     needed_by: initial?.needed_by ?? "",
   });
   const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <form
@@ -224,9 +268,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
             needed_by: v.needed_by || null,
           });
           if (!res.ok) return setError(res.error);
-          // Find a first price right away for new wishes.
-          if (!id && res.id && v.check_frequency !== "never") await checkPriceNow(res.id);
-          onDone();
+          onDone(!id && v.check_frequency !== "never" ? res.id : undefined);
         });
       }}
     >
@@ -295,7 +337,7 @@ function WishForm({ id = null, initial, claude, onDone }: { id?: string | null; 
         <Button className="flex-1" disabled={busy}>
           {busy ? (id ? "Lagrer …" : "Lagrer og finner pris …") : "Lagre"}
         </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="outline" onClick={() => onDone()}>
           Avbryt
         </Button>
       </div>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic } from "react";
 import { markWeek } from "@/app/(app)/handleliste/week-actions";
 import { cn } from "@/lib/utils";
+import { useSafeTransition } from "@/components/safe-transition";
 
 type Kind = "besok" | "spesiell";
 const KINDS: [Kind, string][] = [
@@ -13,7 +14,7 @@ const KINDS: [Kind, string][] = [
 /** One tap: this week is allowed to cost more. */
 export function WeekMark({ weekStart, kind }: { weekStart: string; kind: Kind | null }) {
   const [value, setValue] = useOptimistic(kind);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   return (
     <div className="flex gap-2">
       {KINDS.map(([k, label]) => (

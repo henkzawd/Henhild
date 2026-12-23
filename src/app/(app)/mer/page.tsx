@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, CalendarRange, ChevronRight, Download, Gift, Repeat, Settings, Sparkles, Wallet, Hourglass } from "lucide-react";
+import { LogoutButton } from "@/components/logout-button";
 import { PageHeader } from "@/components/page-header";
 import { requireProfile } from "@/lib/session";
 
@@ -34,12 +35,10 @@ export default async function MorePage() {
           </li>
         ))}
       </ul>
-      <form action="/auth/logg-ut" method="post" className="mx-5 mt-8">
+      <div className="mx-5 mt-8">
         <p className="mb-3 text-sm text-muted-foreground">Logget inn som {profile.email}</p>
-        <button className="h-12 w-full rounded-md border border-border text-danger active:bg-muted">
-          Logg ut
-        </button>
-      </form>
+        <LogoutButton className="h-12 w-full rounded-md border border-border text-danger active:bg-muted disabled:opacity-50">Logg ut</LogoutButton>
+      </div>
     </>
   );
 }

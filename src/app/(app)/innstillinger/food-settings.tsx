@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { kroner, monthGoal } from "@/lib/shopping/prices";
+import { useSafeTransition } from "@/components/safe-transition";
 import { saveFoodSettings } from "./actions";
 
 /** The week's goal for the shopping, and anything the menu has to take into account. */
@@ -11,7 +12,7 @@ export function FoodSettingsForm({ weekGoal, diet }: { weekGoal: number; diet: s
   const [goal, setGoal] = useState(String(weekGoal));
   const [text, setText] = useState(diet);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const changed = Number(goal) !== weekGoal || text.trim() !== diet;
   return (
     <form

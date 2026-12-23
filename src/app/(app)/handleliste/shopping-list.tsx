@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -28,8 +28,11 @@ import { addFastOrderByName } from "../quick-actions";
 import {
   applyOp,
   cacheItems,
+  finish,
+  isOldNews,
   loadCachedItems,
   loadQueue,
+  outcomeOf,
   saveQueue,
   type QueuedOp,
 } from "@/lib/shopping/offline";
@@ -38,7 +41,10 @@ import { OdaHelp, OrderBar, OrderDone, type OrderInfo } from "./order-bar";
 import { useWeekSum, WeekSum, type WeekInfo } from "./week-sum";
 import { addFixedNow, makeFixed } from "./week-actions";
 import { RunningLowList, type RunningLowItem } from "./snart-tomt/running-low-list";
+import { showToast } from "@/components/toast";
+import { useWakeLock } from "@/components/use-wake-lock";
 import { cn } from "@/lib/utils";
+import { useSafeTransition } from "@/components/safe-transition";
 import {
   applyTemplate,
   archiveList,
@@ -66,6 +72,7 @@ export type Item = {
   /** Set once it was part of an order marked "Bestilt": then it is off the list. */
   order_id?: string | null;
   fixed?: boolean;
+  updated_at?: string;
 };
 export type ListInfo = { id: string; name: string };
 type Category = { slug: string; name: string; store_order: number };
@@ -76,6 +83,8 @@ type Props = {
   activeList: ListInfo;
   isMainList: boolean;
   initialItems: Item[];
+  /** When the server read them, so a newer copy on the phone isn't overwritten by an old page. */
+  loadedAt: number;
   categories: Category[];
   suggestions: Suggestion[];
   again: Suggestion[];
@@ -96,10 +105,13 @@ type Props = {
 const FAST = "__fast";
 
 const COLUMNS =
-  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at, order_id, fixed";
+  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at, order_id, fixed, updated_at";
 
-function isNetworkError(message: string | undefined) {
-  return !navigator.onLine || /fetch|network|load failed/i.test(message ?? "");
+/** What a change was about, for telling that it couldn't be saved. */
+function nameOf(op: QueuedOp, items: Item[]) {
+  if (op.kind === "insert") return String(op.row.name);
+  const ids = op.kind === "update" ? [op.id] : op.ids;
+  return items.find((i) => ids.includes(i.id))?.name ?? null;
 }
 
 export function ShoppingList(props: Props) {
@@ -113,42 +125,87 @@ export function ShoppingList(props: Props) {
   const [store, setStore] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showChecked, setShowChecked] = useState(false);
+  /** Why changes are still waiting although the phone says it is online. */
+  const [waiting, setWaiting] = useState<"retry" | "login" | null>(null);
   const flushing = useRef<Promise<void> | null>(null);
-
-  // Keep a copy on the phone for offline use.
-  useEffect(() => cacheItems(listId, items), [listId, items]);
+  const retry = useRef<{ timer?: ReturnType<typeof setTimeout>; tries: number }>({ tries: 0 });
+  /** When this phone last saved each row, and how many times it has saved anything. */
+  const saved = useRef({ at: new Map<string, string>(), count: 0 });
+  const shown = useRef(items);
+  useEffect(() => {
+    shown.current = items;
+  }, [items]);
 
   const refetch = useCallback(async () => {
-    const { data, error } = await supabase.from("shopping_items").select(COLUMNS).eq("list_id", listId).is("order_id", null).order("created_at");
-    if (error || !data) return;
-    // Changes not yet sent still apply on top of what the server knows.
-    setItems(loadQueue().reduce(applyOp, data as Item[]));
+    for (let round = 0; round < 3; round++) {
+      const before = saved.current.count;
+      const { data, error } = await supabase.from("shopping_items").select(COLUMNS).eq("list_id", listId).is("order_id", null).order("created_at");
+      if (error || !data) return;
+      // Something was saved while this was read, so it may be the list from before. Read again.
+      if (saved.current.count !== before && round < 2) continue;
+      // Changes not yet sent still apply on top of what the server knows.
+      return setItems(loadQueue().reduce(applyOp, data as Item[]));
+    }
   }, [supabase, listId]);
 
   // One at a time; whoever asks while it is running waits for the same round.
   const flush = useCallback(() => {
+    clearTimeout(retry.current.timer);
     flushing.current ??= (async () => {
-      let queue = loadQueue();
-      while (queue.length) {
-        const op = queue[0];
+      let refused: string | null | undefined;
+      let problem: "retry" | "login" | null = null;
+      let renewed = false;
+      for (let op = loadQueue()[0]; op; op = loadQueue()[0]) {
         const table = supabase.from("shopping_items");
-        const { error } =
-          op.kind === "insert"
-            ? await table.upsert(op.row)
-            : op.kind === "update"
-              ? await table.update(op.patch).eq("id", op.id)
-              : await table.delete().in("id", op.ids);
-        if (error && isNetworkError(error.message)) break; // try again when back online
-        // Read again: more changes may have been queued while this one was being sent.
-        queue = loadQueue().slice(1);
-        saveQueue(queue);
+        const { data, error, status } = await (op.kind === "insert"
+          ? table.upsert(op.row).select("id, updated_at")
+          : op.kind === "update"
+            ? table.update(op.patch).eq("id", op.id).select("id, updated_at")
+            : table.delete().in("id", op.ids).select("id, updated_at"));
+        const outcome = outcomeOf(status, !!error);
+        if (outcome === "login" && !renewed) {
+          // The sign-in may only have gone stale while the phone was asleep.
+          renewed = true;
+          const { data: auth, error: authError } = await supabase.auth.refreshSession();
+          if (auth.session) continue;
+          problem = authError && outcomeOf(authError.status ?? 0, true) === "retry" ? "retry" : "login";
+          break;
+        }
+        if (outcome === "retry" || outcome === "login") {
+          problem = outcome;
+          break;
+        }
+        if (outcome === "refused") {
+          console.error("Shopping list change refused", status, error?.message);
+          refused = nameOf(op, shown.current);
+        } else {
+          saved.current.count++;
+          for (const row of data ?? []) saved.current.at.set(row.id as string, row.updated_at as string);
+        }
+        finish(op);
       }
-      setPending(queue.length);
-    })().finally(() => {
-      flushing.current = null;
-    });
+      setPending(loadQueue().length);
+      setWaiting(problem);
+      if (refused !== undefined) {
+        showToast(refused ? `«${refused}» ble ikke lagret. Se over listen og prøv igjen.` : "En endring ble ikke lagret. Se over listen og prøv igjen.");
+        void refetch();
+      }
+      if (problem === "retry") {
+        // Bad coverage: a few seconds at first, then once a minute.
+        const delay = Math.min(60_000, 2_000 * 2 ** retry.current.tries++);
+        retry.current.timer = setTimeout(() => void flushRef.current(), delay);
+      } else retry.current.tries = 0;
+    })()
+      .catch((err) => console.error(err))
+      .finally(() => {
+        flushing.current = null;
+      });
     return flushing.current;
-  }, [supabase]);
+  }, [supabase, refetch]);
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   const run = useCallback(
     (op: QueuedOp) => {
@@ -156,12 +213,15 @@ export function ShoppingList(props: Props) {
       const queue = [...loadQueue(), op];
       saveQueue(queue);
       setPending(queue.length);
-      void flush();
+      // Also right after a round that was just ending, so nothing waits for the next tap.
+      void flush().then(() => {
+        if (loadQueue().length && !retry.current.tries) void flushRef.current();
+      });
     },
     [flush],
   );
 
-  // Start-up: use cached data when offline, send queued changes, listen for the other phone.
+  // Start-up: the phone's own copy when it is newer, send queued changes, listen for the other phone.
   useEffect(() => {
     const goOnline = () => {
       setOnline(true);
@@ -170,16 +230,13 @@ export function ShoppingList(props: Props) {
     const goOffline = () => setOnline(false);
     const onVisible = () => document.visibilityState === "visible" && navigator.onLine && void flush().then(refetch);
 
-    if (!navigator.onLine) {
-      queueMicrotask(() => {
-        setOnline(false);
-        const cached = loadCachedItems<Item>(listId);
-        setItems(loadQueue().reduce(applyOp, cached ?? props.initialItems));
-        setPending(loadQueue().length);
-      });
-    } else {
-      void flush().then(refetch);
-    }
+    const kept = loadCachedItems<Item>(listId);
+    queueMicrotask(() => {
+      if (!navigator.onLine) setOnline(false);
+      setItems(loadQueue().reduce(applyOp, kept && kept.savedAt > props.loadedAt ? kept.items : props.initialItems));
+      setPending(loadQueue().length);
+    });
+    if (navigator.onLine) void flush().then(refetch);
 
     const channel = supabase
       .channel(`shopping-${listId}`)
@@ -192,16 +249,22 @@ export function ShoppingList(props: Props) {
         const row = payload.new as Item;
         if (row.list_id !== listId) return;
         if (row.order_id) return setItems((current) => current.filter((i) => i.id !== row.id));
-        setItems((current) =>
-          current.some((i) => i.id === row.id) ? current.map((i) => (i.id === row.id ? row : i)) : [...current, row],
-        );
+        // An echo of an earlier tap must not undo the later ones.
+        if (isOldNews(row.updated_at, saved.current.at.get(row.id))) return;
+        const waitingOps = loadQueue();
+        setItems((current) => {
+          const next = current.some((i) => i.id === row.id) ? current.map((i) => (i.id === row.id ? row : i)) : [...current, row];
+          return waitingOps.reduce(applyOp, next);
+        });
       })
       .subscribe();
 
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
     document.addEventListener("visibilitychange", onVisible);
+    const retrying = retry.current;
     return () => {
+      clearTimeout(retrying.timer);
       void supabase.removeChannel(channel);
       window.removeEventListener("online", goOnline);
       window.removeEventListener("offline", goOffline);
@@ -210,13 +273,16 @@ export function ShoppingList(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supabase, listId, flush, refetch]);
 
-  // Keep the screen on while shopping.
+  // Keep a copy on the phone for offline use. After the start-up above, which reads the previous copy.
+  useEffect(() => cacheItems(listId, items, items === props.initialItems ? props.loadedAt : undefined), [listId, items, props.initialItems, props.loadedAt]);
+
+  // And the page itself, so the list opens in a shop without coverage.
   useEffect(() => {
-    if (!store || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    navigator.wakeLock.request("screen").then((l) => (lock = l)).catch(() => {});
-    return () => void lock?.release();
-  }, [store]);
+    if (navigator.onLine) navigator.serviceWorker?.controller?.postMessage({ type: "keep-page", url: "/handleliste" });
+  }, []);
+
+  // Keep the screen on while shopping, also after a look at another app.
+  useWakeLock(store);
 
   const knownCategory = useMemo(() => {
     const map = new Map<string, string>();
@@ -232,7 +298,10 @@ export function ShoppingList(props: Props) {
       // "grønn smoothie" or "2 grønn smoothie": the saved order's ingredients.
       const name = text.trim().replace(/^\d+\s*(?:porsjon(?:er)?\s+)?/i, "").toLowerCase();
       if (fastOrders.some((o) => o.toLowerCase() === name)) {
-        void addFastOrderByName(text).then((res) => res.ok && quick.show(res.message));
+        addFastOrderByName(text).then(
+          (res) => (res.ok ? quick.show(res.message) : quick.show("Fikk ikke lagt til varene. Prøv igjen.", false)),
+          () => showToast(`Fikk ikke lagt til «${text.trim()}». Sjekk nettet og prøv igjen.`),
+        );
         return;
       }
       // A whole message ("Trenger grønn smoothie til helgen. Spinat, eple …") goes to Claude instead of being split up.
@@ -363,7 +432,24 @@ export function ShoppingList(props: Props) {
       {!online && (
         <p className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
           <CloudOff className="size-4 shrink-0" />
-          Uten nett. {pending > 0 ? `${pending} endringer sendes` : "Endringer sendes"} når dere er på nett igjen.
+          Uten nett. {pending > 0 ? `${pending} ${pending === 1 ? "endring" : "endringer"} sendes` : "Endringer sendes"} når dere er på nett igjen.
+        </p>
+      )}
+
+      {online && waiting && pending > 0 && (
+        <p role="status" className="mx-5 mb-3 flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+          <CloudOff className="size-4 shrink-0" />
+          {waiting === "login" ? (
+            <span>
+              {pending} {pending === 1 ? "endring er" : "endringer er"} ikke lagret ennå.{" "}
+              <a href="/logg-inn" className="underline">
+                Logg inn på nytt
+              </a>
+              , så sendes de.
+            </span>
+          ) : (
+            `Dårlig kontakt. ${pending} ${pending === 1 ? "endring" : "endringer"} er tatt vare på og sendes snart.`
+          )}
         </p>
       )}
 
@@ -377,7 +463,9 @@ export function ShoppingList(props: Props) {
       {!store && props.fixedWaiting > 0 && (
         <p className="mt-3 px-5 text-sm text-muted-foreground">
           {props.fixedWaiting} {props.fixedWaiting === 1 ? "fast vare" : "faste varer"} kommer på lista når menyen er godkjent.{" "}
-          <button type="button" className="underline" onClick={() => void addFixedNow().then(reload)}>
+          <button type="button" className="underline" onClick={() => {
+              addFixedNow().then(reload, () => showToast("Fikk ikke kontakt. Sjekk nettet og prøv igjen."));
+            }}>
             Legg til nå
           </button>
         </p>
@@ -492,7 +580,11 @@ export function ShoppingList(props: Props) {
       </div>
 
       {!store && props.isMainList && online && (
-        <OrderBar estimate={sum.total} count={sum.lines.length} order={props.order} beforeOrder={flush} onChanged={reload} />
+        <OrderBar estimate={sum.total} count={sum.lines.length} order={props.order} beforeOrder={async () => {
+            await flush();
+            // Never mark an order while something on the list hasn't been saved.
+            if (loadQueue().length) throw new Error("Endringer på listen er ikke sendt");
+          }} onChanged={reload} />
       )}
       {!store && props.isMainList && open.length > 0 && <OdaHelp />}
 
@@ -755,7 +847,11 @@ function Row({
                 type="button"
                 onClick={() => {
                   update(item.id, { fixed: true });
-                  void makeFixed(item.name, item.quantity, item.unit);
+                  const failed = () => {
+                    update(item.id, { fixed: false });
+                    showToast(`Fikk ikke gjort «${item.name}» til fast vare. Prøv igjen.`);
+                  };
+                  makeFixed(item.name, item.quantity, item.unit).then((res) => !res.ok && failed(), failed);
                 }}
                 className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-3"
               >
@@ -816,7 +912,7 @@ function ListTools({
 }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   function act(action: () => Promise<ActionResult>, after?: (res: ActionResult) => void) {
     start(async () => {

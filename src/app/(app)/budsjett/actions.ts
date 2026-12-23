@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { decodeBankFile, parseBankCsv } from "@/lib/bank/csv";
 import { ALL_CATEGORIES, SPENDING, transactionHashes } from "@/lib/budget/categories";
@@ -87,9 +88,9 @@ export async function setMerchantCategory(merchantKey: string, category: string)
   const profile = await requireProfile();
   if (!(ALL_CATEGORIES as string[]).includes(category)) return { ok: false, error: "Ukjent kategori." };
   const supabase = await createClient();
-  await supabase
+  must(await supabase
     .from("bank_merchant_categories")
-    .upsert({ household_id: profile.household_id, merchant_key: merchantKey.slice(0, 100), category });
+    .upsert({ household_id: profile.household_id, merchant_key: merchantKey.slice(0, 100), category }));
   revalidatePath("/budsjett");
   return { ok: true };
 }
@@ -97,7 +98,7 @@ export async function setMerchantCategory(merchantKey: string, category: string)
 export async function deleteAllTransactions(): Promise<Result> {
   const profile = await requireProfile();
   const supabase = await createClient();
-  await supabase.from("bank_transactions").delete().eq("household_id", profile.household_id);
+  must(await supabase.from("bank_transactions").delete().eq("household_id", profile.household_id));
   revalidatePath("/budsjett");
   return { ok: true, message: "Alle transaksjoner er slettet." };
 }

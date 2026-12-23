@@ -67,15 +67,17 @@ export async function quickAddAnything(text: string, answers: QuickAnswer[] = []
     const order = ((orders ?? []) as QuickOrder[]).find((o) => o.name.toLowerCase() === m?.[2].trim().toLowerCase());
     if (order) {
       const portions = m?.[1] ? Number(m[1]) : Number(order.servings);
-      await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", {
+      const res = await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", {
         varer: scaleLines(order.ingredients, portions / Number(order.servings)),
       });
+      if (res.isError) return { ok: false, error: "Kunne ikke legge til varene. Prøv igjen." };
       revalidatePath("/", "layout");
       return { ok: true, message: `La ingrediensene til ${order.name.toLowerCase()} (${portions} porsjoner).` };
     }
     if (/^(fjern|slett|bytt|flytt)\b/i.test(input)) return { ok: false, error: "Å fjerne, bytte og flytte ting krever at Claude er slått på." };
     const items = input.split(/,|\bog\b|\n/).map((s) => s.trim()).filter(Boolean);
-    await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", { varer: items });
+    const res = await callTool({ admin, householdId: ctx.householdId, userId: ctx.userId }, "legg_til_varer", { varer: items });
+    if (res.isError) return { ok: false, error: "Kunne ikke legge til varene. Prøv igjen." };
     done = [`la ${items.length} ${items.length === 1 ? "vare" : "varer"} på handlelisten`];
   }
   revalidatePath("/", "layout");

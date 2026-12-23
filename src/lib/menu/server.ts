@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import { addDays, formatDay, mondayOf } from "@/lib/dates";
 import { portions } from "@/lib/recipes/servings";
 import { buildShoppingFromMenu, type MenuIngredient } from "@/lib/shopping/from-menu";
@@ -223,7 +224,7 @@ export type Candidate = { id: string; title: string; minutes: number | null; rat
 
 /** The family's own recipes that suit a day best: liked, not eaten lately, using what is bought for the week anyway. */
 export async function rankAlternatives(supabase: SupabaseClient, householdId: string, entry: Pick<Entry, "plan_id" | "date" | "recipe_id" | "extra_portions">): Promise<Candidate[]> {
-  const [{ data: recipes }, { data: stats }, { data: recent }, { data: ings }] = await Promise.all([
+  const [{ data: recipes }, { data: stats }, { data: recent }, ings] = await Promise.all([
     supabase.from("recipes").select("id, title, tags, total_minutes, active_minutes, priority").eq("household_id", householdId).eq("archived", false),
     supabase.from("recipe_stats").select("recipe_id, avg_rating, last_cooked_on").eq("household_id", householdId),
     supabase
@@ -232,11 +233,13 @@ export async function rankAlternatives(supabase: SupabaseClient, householdId: st
       .eq("household_id", householdId)
       .gte("date", addDays(entry.date, -14))
       .lte("date", addDays(entry.date, 7)),
-    supabase.from("recipe_ingredients").select("recipe_id, name").eq("household_id", householdId).eq("optional", false).limit(5000),
+    allRows<{ recipe_id: string; name: string }>((from, to) =>
+      supabase.from("recipe_ingredients").select("recipe_id, name").eq("household_id", householdId).eq("optional", false).order("id").range(from, to),
+    ),
   ]);
   const planned = new Set((recent ?? []).map((r) => r.recipe_id as string));
   const names = new Map<string, Set<string>>();
-  for (const i of ings ?? []) names.set(i.recipe_id as string, (names.get(i.recipe_id as string) ?? new Set()).add((i.name as string).toLowerCase()));
+  for (const i of ings) names.set(i.recipe_id, (names.get(i.recipe_id) ?? new Set()).add(i.name.toLowerCase()));
   const bought = new Set((recent ?? []).filter((r) => r.plan_id === entry.plan_id && r.recipe_id !== entry.recipe_id).flatMap((r) => [...(names.get(r.recipe_id as string) ?? [])]));
   const day = new Date(`${entry.date}T12:00:00Z`).getUTCDay();
   const weekend = day === 0 || day === 6;

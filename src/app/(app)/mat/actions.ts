@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { mondayOf, todayInOslo } from "@/lib/dates";
 import { ImportFailed, importRecipe } from "@/lib/recipes/import-server";
@@ -15,7 +16,7 @@ import { AiUnavailable } from "@/lib/ai/run";
 import { eveningEvents } from "@/lib/calendar/server";
 import { refreshMenusUsingRecipe, syncMenuToList } from "@/lib/shopping/server";
 import { foodSettings } from "@/lib/shopping/prices-server";
-import { dietConflicts } from "@/lib/ai/groceries";
+import { againstDiet } from "@/lib/ai/diet";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { EXTRA_USES, itemsForSimple } from "@/lib/menu/leftovers";
 import { followMenu, inVariedThrees, rankAlternatives, removeEntry, replaceEntry, setBatch } from "@/lib/menu/server";
@@ -48,7 +49,7 @@ export async function logMeal(recipeId: string, rating: number | null, comment: 
   });
   if (error) return { ok: false, error: "Kunne ikke lagre. Prøv igjen." };
   // Once made, it no longer needs priority for next week.
-  await supabase.from("recipes").update({ priority: "none" }).eq("id", recipeId);
+  must(await supabase.from("recipes").update({ priority: "none" }).eq("id", recipeId));
   await logActivity("logged_meal", "recipe", recipeId, { rating });
   revalidatePath("/mat", "layout");
   return { ok: true, message: "Lagret i historikken" };
@@ -146,8 +147,8 @@ export async function dinnerAlternatives(date: string): Promise<Alternative[]> {
   const { diet } = await foodSettings(admin, profile.household_id);
   if (diet && hasAnthropicKey()) {
     const top = ranked.slice(0, 14);
-    const bad = await dietConflicts(admin, { householdId: profile.household_id, userId: profile.id }, top, diet).catch(() => new Set<number>());
-    ranked = top.filter((_, i) => !bad.has(i));
+    const bad = await againstDiet(admin, { householdId: profile.household_id, userId: profile.id }, top, diet);
+    ranked = top.filter((r) => !bad.has(r.id));
   }
   return inVariedThrees(ranked).map(({ id, title, minutes, rating }) => ({ id, title, minutes, rating }));
 }
@@ -165,7 +166,7 @@ export async function setDinner(date: string, choice: { recipeId: string } | { t
   const { data: before } = await supabase.from("meal_plan_entries").select("id").eq("plan_id", plan.id).eq("date", date).maybeSingle();
   let notes: string[] = [];
   if (before) notes = (await replaceEntry(ctx, before.id as string, { title }))?.notes ?? [];
-  else await supabase.from("meal_plan_entries").insert({ plan_id: plan.id, date, title, items: itemsForSimple(title) });
+  else must(await supabase.from("meal_plan_entries").insert({ plan_id: plan.id, date, title, items: itemsForSimple(title) }));
   return afterMenuChange(ctx, plan.id as string, `${title} er satt opp.`, notes);
 }
 
@@ -255,9 +256,7 @@ async function insertRecipe(data: {
   const { data: row, error } = await supabase.from("recipes").insert(recipe).select("id").single();
   if (error || !row) return null;
   if (ingredients.length) {
-    await supabase
-      .from("recipe_ingredients")
-      .insert(ingredients.map((i, position) => ({ ...i, recipe_id: row.id, position })));
+    must(await supabase.from("recipe_ingredients").insert(ingredients.map((i, position) => ({ ...i, recipe_id: row.id, position }))));
   }
   await logActivity("created_recipe", "recipe", row.id, { source_url: data.source_url ?? null });
   return row.id as string;
@@ -313,7 +312,7 @@ export async function createRecipeManually(_prev: ActionResult | null, form: For
 export async function archiveRecipe(recipeId: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("recipes").update({ archived: true }).eq("id", recipeId);
+  must(await supabase.from("recipes").update({ archived: true }).eq("id", recipeId));
   revalidatePath("/mat", "layout");
   redirect("/mat/oppskrifter#fjernet");
 }
@@ -322,6 +321,6 @@ export async function archiveRecipe(recipeId: string) {
 export async function restoreRecipe(recipeId: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("recipes").update({ archived: false }).eq("id", recipeId);
+  must(await supabase.from("recipes").update({ archived: false }).eq("id", recipeId));
   revalidatePath("/mat", "layout");
 }

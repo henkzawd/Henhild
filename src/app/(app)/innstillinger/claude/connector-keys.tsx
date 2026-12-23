@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Check, Copy, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSafeTransition } from "@/components/safe-transition";
 import { createApiToken, revokeApiToken } from "./actions";
 
 type Key = { id: string; name: string; created_at: string; last_used_at: string | null };
@@ -13,7 +14,7 @@ export function ConnectorKeys({ keys }: { keys: Key[] }) {
   const [url, setUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <div className="space-y-4">

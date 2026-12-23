@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Lightbulb, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { addMissingToList, suggestMealIdeas } from "../grocery-ai-actions";
 import type { MealIdea } from "@/lib/ai/groceries";
+import { useSafeTransition } from "@/components/safe-transition";
 
 /** Dinner ideas from what the family usually buys; what's missing can go straight on the shopping list. */
 export function MealIdeas() {
@@ -14,7 +15,7 @@ export function MealIdeas() {
   const [wishes, setWishes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <section className="rounded-lg border border-border bg-surface p-4 text-sm">

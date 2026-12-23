@@ -38,9 +38,22 @@ export function safeEqual(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** Signed token so the "Gjort"/"Utsett" buttons on a notification only work for that task. */
-export function actionToken(secret: string, taskId: string) {
-  return createHmac("sha256", secret).update(`task:${taskId}`).digest("base64url");
+/**
+ * Signed token so the "Gjort"/"Utsett" buttons on a notification only work for that task, and only for the round
+ * it was sent for: once the task has moved on, an old notification does nothing.
+ */
+export function actionToken(secret: string, taskId: string, dueAt: string | null) {
+  const round = dueAt === null ? "0" : String(Date.parse(dueAt));
+  return `${round}.${createHmac("sha256", secret).update(`task:${taskId}:${round}`).digest("base64url")}`;
+}
+
+/** "ok" for the current round, "old" for a real token from an earlier round, "invalid" for anything else. */
+export function checkActionToken(secret: string, taskId: string, dueAt: string | null, token: string): "ok" | "old" | "invalid" {
+  if (safeEqual(token, actionToken(secret, taskId, dueAt))) return "ok";
+  const round = token.match(/^(\d{1,15})\./)?.[1];
+  if (!round) return "invalid";
+  const then = round === "0" ? null : new Date(Number(round)).toISOString();
+  return safeEqual(token, actionToken(secret, taskId, then)) ? "old" : "invalid";
 }
 
 export type PushPayload = {
@@ -52,33 +65,71 @@ export type PushPayload = {
   token?: string;
 };
 
-/** Sends to every registered device of the given people. Removes devices that are gone. */
-export async function sendPush(admin: SupabaseClient, userIds: string[], payload: PushPayload) {
-  if (!userIds.length) return 0;
-  const keys = await vapidKeys(admin);
-  const { data: subs } = await admin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in("user_id", userIds);
+/** Whether a failed push may work a little later (the push service is down or busy, or there was no answer). */
+export function isTemporaryPushError(status: number | undefined) {
+  return status === undefined || status === 408 || status === 429 || status >= 500;
+}
+
+export type PushResult = {
+  sent: number;
+  /** People who have a phone registered, but got nothing because of a temporary error. */
+  unreached: string[];
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Sends to every registered device of the given people, with a few quick tries. Removes devices that are gone. */
+export async function deliverPush(admin: SupabaseClient, userIds: string[], payload: PushPayload): Promise<PushResult> {
+  if (!userIds.length) return { sent: 0, unreached: [] };
+  const [keys, { data: subs, error }] = await Promise.all([
+    vapidKeys(admin),
+    admin.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth").in("user_id", userIds),
+  ]);
+  if (error) return { sent: 0, unreached: [...userIds] };
+  const reached = new Set<string>();
+  const failed = new Set<string>();
   let sent = 0;
   await Promise.all(
     (subs ?? []).map(async (s) => {
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify(payload),
-          {
-            vapidDetails: { subject: "https://3skift.vercel.app", publicKey: keys.publicKey, privateKey: keys.privateKey },
-            TTL: 60 * 60 * 12,
-            urgency: "normal",
-          },
-        );
-        sent++;
-      } catch (err) {
-        const status = (err as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) await admin.from("push_subscriptions").delete().eq("id", s.id);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await webpush.sendNotification(
+            { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+            JSON.stringify(payload),
+            {
+              vapidDetails: { subject: "https://3skift.vercel.app", publicKey: keys.publicKey, privateKey: keys.privateKey },
+              TTL: 60 * 60 * 12,
+              urgency: "normal",
+              timeout: 10_000,
+            },
+          );
+          sent++;
+          reached.add(s.user_id as string);
+          return;
+        } catch (err) {
+          const status = (err as { statusCode?: number }).statusCode;
+          if (status === 404 || status === 410) {
+            await admin.from("push_subscriptions").delete().eq("id", s.id);
+            return;
+          }
+          if (!isTemporaryPushError(status)) {
+            console.error("Push refused", status);
+            return;
+          }
+          if (attempt === 3) {
+            console.error("Push failed", status ?? (err as Error).message);
+            failed.add(s.user_id as string);
+            return;
+          }
+          await wait(attempt * 700);
+        }
       }
     }),
   );
-  return sent;
+  return { sent, unreached: [...failed].filter((id) => !reached.has(id)) };
+}
+
+/** How many devices got it. For messages that aren't worth sending later. */
+export async function sendPush(admin: SupabaseClient, userIds: string[], payload: PushPayload) {
+  return (await deliverPush(admin, userIds, payload)).sent;
 }

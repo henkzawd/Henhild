@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { normalizeIcsUrl, eventsFromIcs } from "@/lib/calendar/parse";
 import { todayInOslo, addDays } from "@/lib/dates";
@@ -39,7 +40,7 @@ export async function addCalendar(name: string, rawUrl: string): Promise<Calenda
 export async function removeCalendar(id: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("calendar_feeds").delete().eq("id", id);
+  must(await supabase.from("calendar_feeds").delete().eq("id", id));
   revalidatePath("/innstillinger/kalender");
   revalidatePath("/");
 }
@@ -48,12 +49,12 @@ export async function removeCalendar(id: string) {
 export async function createIcsFeed(kind: "middag" | "oppgaver") {
   const profile = await requireProfile();
   const supabase = await createClient();
-  await supabase
+  must(await supabase
     .from("ics_feeds")
     .update({ revoked_at: new Date().toISOString() })
     .eq("user_id", profile.id)
     .eq("kind", kind)
-    .is("revoked_at", null);
+    .is("revoked_at", null));
   const token = newToken().replace(/^3sk_/, "3kal_");
   const { error } = await supabase.from("ics_feeds").insert({ kind, token_hash: hashToken(token) });
   if (error) return { ok: false as const, error: "Kunne ikke lage adressen." };
@@ -65,7 +66,7 @@ export async function createIcsFeed(kind: "middag" | "oppgaver") {
 export async function unhideEvent(id: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("calendar_hidden_events").delete().eq("id", id);
+  must(await supabase.from("calendar_hidden_events").delete().eq("id", id));
   revalidatePath("/innstillinger/kalender");
   revalidatePath("/");
 }
@@ -85,7 +86,7 @@ export async function renameCalendar(id: string, name: string): Promise<Calendar
 export async function removeLocalEvent(id: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("calendar_local_events").delete().eq("id", id);
+  must(await supabase.from("calendar_local_events").delete().eq("id", id));
   revalidatePath("/innstillinger/kalender");
   revalidatePath("/");
 }

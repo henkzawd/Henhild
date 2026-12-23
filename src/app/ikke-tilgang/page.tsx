@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LogoutButton } from "@/components/logout-button";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Ingen tilgang" };
@@ -11,11 +12,11 @@ export default function NoAccessPage() {
         Denne Google-kontoen står ikke på listen over hvem som får bruke appen. Prøv å logge inn
         med en annen konto.
       </p>
-      <form action="/auth/logg-ut" method="post" className="mt-8">
-        <button className={buttonVariants({ variant: "outline", className: "w-full" })}>
+      <div className="mt-8">
+        <LogoutButton signedIn={false} className={buttonVariants({ variant: "outline", className: "w-full" })}>
           Logg inn med en annen konto
-        </button>
-      </form>
+        </LogoutButton>
+      </div>
     </main>
   );
 }

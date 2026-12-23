@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSafeTransition } from "@/components/safe-transition";
 import { proposeMenuWithAi } from "./actions";
 
 /** "Lag forslag med Claude" for one week, with an optional wish ("mer fisk", "vi har mye brokkoli"). */
@@ -11,7 +12,7 @@ export function AiMenuButton({ weekStart, replace }: { weekStart: string; replac
   const [open, setOpen] = useState(false);
   const [wishes, setWishes] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   if (!open) {
     return (

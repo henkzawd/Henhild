@@ -1,4 +1,5 @@
 import { BottomNav } from "@/components/bottom-nav";
+import { Toast } from "@/components/toast";
 import { requireProfile } from "@/lib/session";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -8,6 +9,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <main className="mx-auto min-h-dvh max-w-xl pb-[calc(env(safe-area-inset-bottom)+5rem)]">
         {children}
       </main>
+      <Toast />
       <BottomNav />
     </>
   );

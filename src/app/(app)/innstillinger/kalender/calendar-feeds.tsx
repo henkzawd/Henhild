@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { CalendarPlus, Pencil, TriangleAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSafeTransition } from "@/components/safe-transition";
 import { addCalendar, removeCalendar, renameCalendar } from "./actions";
 
 type Feed = { id: string; name: string; host: string; error: string | null };
@@ -12,7 +13,7 @@ export function CalendarFeeds({ feeds }: { feeds: Feed[] }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const [editing, setEditing] = useState<string | null>(null);
 
   return (

@@ -1,10 +1,14 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { actionToken, cronSecret, safeEqual, sendPush } from "@/lib/push/server";
+import { actionToken, cronSecret, deliverPush, safeEqual } from "@/lib/push/server";
 import { TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
+
+/** How long a reminder is tried again when the push service doesn't answer. */
+const RETRY_MINUTES = 30;
 
 /**
  * Called every minute by the database (pg_cron) when reminders are due.
- * Sends one push per due task to whoever it is for, then marks it as notified.
+ * Sends one push per due task to whoever it is for, then marks it as notified. Whoever could not be reached is
+ * tried again the next minutes, without bothering the one who already got it.
  */
 export async function POST(request: Request) {
   const admin = createAdminClient();
@@ -29,7 +33,8 @@ export async function POST(request: Request) {
   let sent = 0;
   for (const task of due) {
     let recipients: string[];
-    if (task.is_private && task.created_by) recipients = [task.created_by];
+    if (task.notify_pending?.length) recipients = task.notify_pending;
+    else if (task.is_private && task.created_by) recipients = [task.created_by];
     else if (task.assignee_id) recipients = [task.assignee_id];
     else {
       const { data: members } = await admin.from("profiles").select("id").eq("household_id", task.household_id);
@@ -41,7 +46,7 @@ export async function POST(request: Request) {
       .in("id", recipients)
       .eq("notify_tasks", true);
 
-    sent += await sendPush(
+    const res = await deliverPush(
       admin,
       (people ?? []).map((p) => p.id as string),
       {
@@ -50,10 +55,15 @@ export async function POST(request: Request) {
         url: `/oppgaver?oppgave=${task.id}`,
         tag: `task-${task.id}`,
         taskId: task.id,
-        token: actionToken(secret, task.id),
+        token: actionToken(secret, task.id, task.due_at),
       },
     );
-    await admin.from("tasks").update({ notified_at: new Date().toISOString() }).eq("id", task.id);
+    sent += res.sent;
+    const late = Date.now() - Date.parse(task.snoozed_until ?? task.due_at!) > RETRY_MINUTES * 60_000;
+    await admin
+      .from("tasks")
+      .update(res.unreached.length && !late ? { notify_pending: res.unreached } : { notified_at: new Date().toISOString(), notify_pending: null })
+      .eq("id", task.id);
   }
 
   return Response.json({ due: due.length, sent });

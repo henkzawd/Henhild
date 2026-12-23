@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "@/lib/supabase/all-rows";
 import { TOOLS } from "@/lib/mcp/tools";
 import { toBase, type PriceLine } from "@/lib/shopping/prices";
 import { savePrices } from "@/lib/shopping/prices-server";
@@ -13,14 +14,17 @@ type Ctx = { householdId: string; userId: string };
 /** What we actually paid, from scanned receipts the last six months (newest first). */
 async function receiptPrices(admin: SupabaseClient, householdId: string) {
   const since = new Date(Date.now() - 183 * 86_400_000).toISOString().slice(0, 10);
-  const { data } = await admin
-    .from("receipt_items")
-    .select("name, quantity, unit, price_nok, discounted, receipt:receipts!inner(store, purchased_on)")
-    .eq("household_id", householdId)
-    .gte("receipt.purchased_on", since)
-    .limit(1500);
   type Row = { name: string; quantity: number | null; unit: string | null; price_nok: number; discounted: boolean; receipt: { store: string | null; purchased_on: string | null } };
-  return ((data ?? []) as unknown as Row[]).map((r) =>
+  const rows = await allRows<Row>((from, to) =>
+    admin
+      .from("receipt_items")
+      .select("name, quantity, unit, price_nok, discounted, receipt:receipts!inner(store, purchased_on)")
+      .eq("household_id", householdId)
+      .gte("receipt.purchased_on", since)
+      .order("id")
+      .range(from, to),
+  );
+  return rows.map((r) =>
     [r.receipt.purchased_on ?? "?", r.receipt.store ?? "?", r.name, r.quantity ? `${r.quantity}${r.unit ?? ""}` : "", `${Number(r.price_nok)} kr`, r.discounted ? "tilbud" : ""]
       .filter(Boolean)
       .join(" | "),
@@ -146,7 +150,8 @@ export async function dietConflicts(admin: SupabaseClient, ctx: Ctx, dishes: { t
     output_config: { format: zodOutputFormat(DietSchema) },
   });
   await record(response.usage, response.model);
-  return new Set(response.parsed_output?.passer_ikke ?? []);
+  if (response.stop_reason === "refusal" || !response.parsed_output) throw new AiUnavailable("Claude fikk ikke sjekket kostholdet.");
+  return new Set(response.parsed_output.passer_ikke);
 }
 
 const IdeaSchema = z.object({
@@ -164,14 +169,17 @@ export type MealIdea = z.infer<typeof IdeaSchema>["ideer"][number];
 
 /** Dinner ideas built around what the family usually buys, with what's missing. */
 export async function mealIdeasFromPurchases(admin: SupabaseClient, ctx: Ctx, wishes: string): Promise<MealIdea[]> {
-  const { data: log } = await admin
-    .from("purchase_log")
-    .select("name")
-    .eq("household_id", ctx.householdId)
-    .gte("purchased_at", new Date(Date.now() - 90 * 86_400_000).toISOString())
-    .limit(2000);
+  const log = await allRows<{ name: string }>((from, to) =>
+    admin
+      .from("purchase_log")
+      .select("name")
+      .eq("household_id", ctx.householdId)
+      .gte("purchased_at", new Date(Date.now() - 90 * 86_400_000).toISOString())
+      .order("id")
+      .range(from, to),
+  );
   const counts = new Map<string, number>();
-  for (const r of log ?? []) counts.set((r.name as string).toLowerCase(), (counts.get((r.name as string).toLowerCase()) ?? 0) + 1);
+  for (const r of log) counts.set(r.name.toLowerCase(), (counts.get(r.name.toLowerCase()) ?? 0) + 1);
   const usual = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 80);
   if (usual.length < 5) throw new AiUnavailable("Appen trenger litt mer handlehistorikk først. Hak av varer på handlelisten noen uker, så kommer ideene.");
 

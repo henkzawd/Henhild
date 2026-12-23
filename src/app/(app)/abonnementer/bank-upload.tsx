@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { FileUp, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDay } from "@/lib/dates";
@@ -8,6 +8,7 @@ import { BILLING_LABELS, kr } from "@/lib/subscriptions";
 import type { BankAnalysis, SubscriptionCandidate } from "@/lib/ai/bank";
 import { addCandidate, deleteBankImports, uploadBankFile } from "./actions";
 import type { ShopQuestion } from "@/lib/ai/shops";
+import { useSafeTransition } from "@/components/safe-transition";
 import { ShopQuestions } from "../budsjett/shop-questions";
 
 type Latest = { filename: string | null; transactions: number; from: string; to: string; analysis: BankAnalysis } | null;
@@ -16,7 +17,7 @@ export function BankUpload({ latest, known }: { latest: Latest; known: string[] 
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [added, setAdded] = useState<string[]>([]);
   const [questions, setQuestions] = useState<ShopQuestion[]>([]);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const a = latest?.analysis;
   const candidates = (a?.subscriptions ?? []).filter((c) => !known.includes(c.name.toLowerCase()) && !added.includes(c.name));
 
@@ -125,7 +126,7 @@ export function BankUpload({ latest, known }: { latest: Latest; known: string[] 
 }
 
 function Candidate({ c, onAdded }: { c: SubscriptionCandidate; onAdded: () => void }) {
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   return (
     <li className="flex items-center gap-3 px-4 py-3">

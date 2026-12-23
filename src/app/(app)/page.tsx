@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { CalendarDays, ChefHat, ChevronRight, Gift, Repeat, ShoppingBasket, ShoppingCart, TrendingDown } from "lucide-react";
 import { daysUntil, describeLeft } from "@/lib/wishes/needed";
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatLongDate, greeting, todayInOslo } from "@/lib/dates";
 import { describeTime } from "@/lib/recipes/time";
-import { dinnerTitle, todaySummary, weekShop } from "@/lib/today";
+import { dinnerTitle, todayEvents, todaySummary, weekShop } from "@/lib/today";
 import type { HouseholdEvent } from "@/lib/calendar/server";
 import { TodayTasks } from "./today-tasks";
 import { QuickAdd } from "./quick-add";
@@ -26,12 +27,12 @@ export default async function TodayPage() {
   const now = new Date();
   const today = todayInOslo(now);
   const supabase = await createClient();
-  const s = await todaySummary(supabase, createAdminClient(), profile.household_id, profile.id, today);
-  const [{ count: calendarCount }, runningLow] = await Promise.all([
+  const [s, { count: calendarCount }, runningLow, shop] = await Promise.all([
+    todaySummary(supabase, profile.household_id, profile.id, today),
     supabase.from("calendar_feeds").select("id", { count: "exact", head: true }),
     loadRunningLow(supabase, profile.household_id, today, 5),
+    weekShop(supabase, profile.household_id, today),
   ]);
-  const shop = await weekShop(supabase, profile.household_id, today);
   const time = describeTime(s.dinner?.recipe?.total_minutes ?? null, s.dinner?.recipe?.active_minutes ?? null);
   const tomorrow = dinnerTitle(s.dinnerTomorrow);
 
@@ -82,7 +83,7 @@ export default async function TodayPage() {
         <Section title="Oppgaver i dag" href="/oppgaver">
           {s.tasks.length ? (
             <TodayTasks
-              tasks={s.tasks.slice(0, 8).map((t) => ({ id: t.id, title: t.title, due: t.snoozed_until ?? t.due_at }))}
+              tasks={s.tasks.slice(0, 8).map((t) => ({ id: t.id, title: t.title, due: t.snoozed_until ?? t.due_at, dueAt: t.due_at }))}
               today={today}
             />
           ) : (
@@ -104,15 +105,10 @@ export default async function TodayPage() {
               </span>
             </Link>
           ) : (
-            <>
-              <Events events={s.eventsToday} empty="Ingen avtaler i dag." />
-              {s.eventsTomorrow.length > 0 && (
-                <>
-                  <p className="mb-1 mt-4 text-sm text-muted-foreground">I morgen</p>
-                  <Events events={s.eventsTomorrow} />
-                </>
-              )}
-            </>
+            // Everything else on the page is shown without waiting for Google or Apple.
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Henter avtalene …</p>}>
+              <Calendar householdId={profile.household_id} today={today} />
+            </Suspense>
           )}
         </Section>
 
@@ -197,6 +193,21 @@ export default async function TodayPage() {
           <ChevronRight className="size-5 text-muted-foreground" strokeWidth={1.5} />
         </Link>
       </div>
+    </>
+  );
+}
+
+async function Calendar({ householdId, today }: { householdId: string; today: string }) {
+  const events = await todayEvents(createAdminClient(), householdId, today);
+  return (
+    <>
+      <Events events={events.today} empty="Ingen avtaler i dag." />
+      {events.tomorrow.length > 0 && (
+        <>
+          <p className="mb-1 mt-4 text-sm text-muted-foreground">I morgen</p>
+          <Events events={events.tomorrow} />
+        </>
+      )}
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import Anthropic from "@anthropic-ai/sdk";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,6 +35,6 @@ export async function scanReceipt(form: FormData): Promise<Result> {
 export async function deleteReceipt(id: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("receipts").delete().eq("id", id);
+  must(await supabase.from("receipts").delete().eq("id", id));
   revalidatePath("/handleliste/kvitteringer");
 }

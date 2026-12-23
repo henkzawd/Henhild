@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Bell, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDay } from "@/lib/dates";
 import { BILLING_LABELS, kr, type Billing, type Subscription } from "@/lib/subscriptions";
+import { useSafeTransition } from "@/components/safe-transition";
 import { deleteSubscription, saveSubscription, type SubscriptionInput } from "./actions";
 
 const EMPTY: SubscriptionInput = {
@@ -103,7 +104,7 @@ function SubscriptionForm({
   const [v, setV] = useState<SubscriptionInput>(initial);
   const [amount, setAmount] = useState(initial.amount_nok ? String(initial.amount_nok).replace(".", ",") : "");
   const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const set = (patch: Partial<SubscriptionInput>) => setV((x) => ({ ...x, ...patch }));
   const long = v.billing === "year" || v.billing === "halfyear" || v.billing === "quarter";
 

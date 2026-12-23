@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Check, Plus, Store } from "lucide-react";
 import { describeInterval, type RegularItem } from "@/lib/shopping/running-low";
+import { useSafeTransition } from "@/components/safe-transition";
 import { addRunningLowToList, markBought, snoozeRunningLow } from "./actions";
 
 export type RunningLowItem = Pick<RegularItem, "key" | "name" | "buyWhere" | "store" | "intervalDays" | "daysSince">;
@@ -27,20 +28,21 @@ export function RunningLowList({
 }) {
   const [gone, setGone] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [, start] = useTransition();
+  const [, start] = useSafeTransition();
   const visible = items.filter((i) => !gone.includes(i.key));
   if (!visible.length) return null;
 
   const act = (item: RunningLowItem, fn: () => Promise<{ ok: boolean; error?: string }>) => {
+    const showAgain = () => setGone((g) => g.filter((k) => k !== item.key));
     setGone((g) => [...g, item.key]);
     setError(null);
     start(async () => {
       const res = await fn();
       if (!res.ok) {
-        setGone((g) => g.filter((k) => k !== item.key));
+        showAgain();
         setError(res.error ?? "Noe gikk galt.");
       }
-    });
+    }, showAgain);
   };
   const list = visible.filter((i) => i.buyWhere === "liste");
   const elsewhere = visible.filter((i) => i.buyWhere === "butikk");

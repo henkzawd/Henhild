@@ -1,18 +1,22 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useOptimistic, useState } from "react";
 import Link from "next/link";
-import { AlarmClock, Check, ChevronDown, Lock, Pencil, Repeat, Users } from "lucide-react";
+import { AlarmClock, Check, ChevronDown, CircleAlert, Lock, Pencil, Repeat, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { describeRecurrence } from "@/lib/tasks/recurrence";
 import { BUCKET_LABELS, bucketOf, describeDue, type Bucket } from "@/lib/tasks/group";
-import { SNOOZE_LABELS, type SnoozePreset } from "@/lib/tasks/snooze";
+import { SNOOZE_LABELS, snoozeUntil, type SnoozePreset } from "@/lib/tasks/snooze";
 import type { TaskRow } from "@/lib/tasks/core";
 import { cn } from "@/lib/utils";
+import { useSafeTransition } from "@/components/safe-transition";
 import { markDone, quickAddTask, snooze, toggleChecklistItem, type ActionResult } from "./actions";
 
 export type Member = { id: string; display_name: string; avatar_color: string | null };
 type History = { id: string; completed_at: string; completed_by: string | null; task: { id: string; title: string } | null };
+
+/** A change shown before it is saved. Without a patch the task disappears (done). */
+type Shown = { id: string; patch?: (now: TaskRow) => Partial<TaskRow> };
 
 const ORDER: Bucket[] = ["overdue", "today", "week", "later", "nodate"];
 
@@ -33,18 +37,24 @@ export function TaskList({
 }) {
   const [openId, setOpenId] = useState<string | null>(focusId);
   const [mine, setMine] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Shown at once; goes back by itself if it can't be saved.
+  const [shown, show] = useOptimistic(tasks, (list: TaskRow[], change: Shown) =>
+    change.patch ? list.map((t) => (t.id === change.id ? { ...t, ...change.patch!(t) } : t)) : list.filter((t) => t.id !== change.id),
+  );
+  const [pending, start] = useSafeTransition();
   const [quick, setQuick] = useState("");
   const [showHistory, setShowHistory] = useState(false);
 
-  const run = (action: () => Promise<ActionResult>) =>
+  const run = (action: () => Promise<ActionResult>, change?: Shown) =>
     start(async () => {
+      if (change) show(change);
       const res = await action();
-      setMessage(res.ok ? (res.message ?? null) : res.error);
+      setMessage(res.ok ? (res.message ? { ok: true, text: res.message } : null) : { ok: false, text: res.error });
     });
+  const done = (t: TaskRow) => run(() => markDone(t.id, t.due_at), { id: t.id });
 
-  const visible = mine ? tasks.filter((t) => !t.assignee_id || t.assignee_id === me) : tasks;
+  const visible = mine ? shown.filter((t) => !t.assignee_id || t.assignee_id === me) : shown;
   const groups = ORDER.map((b) => ({
     bucket: b,
     items: visible.filter((t) => bucketOf(t.snoozed_until ?? t.due_at, today) === b),
@@ -59,7 +69,14 @@ export function TaskList({
           if (!quick.trim()) return;
           const title = quick;
           setQuick("");
-          run(() => quickAddTask(title));
+          start(
+            async () => {
+              const res = await quickAddTask(title);
+              setMessage(res.ok ? null : { ok: false, text: res.error });
+              if (!res.ok) setQuick((q) => q || title);
+            },
+            () => setQuick((q) => q || title), // nothing they wrote is lost
+          );
         }}
         className="flex gap-2"
       >
@@ -93,7 +110,7 @@ export function TaskList({
 
       {message && (
         <p role="status" className="flex items-center gap-2 text-sm">
-          <Check className="size-4 text-success" /> {message}
+          {message.ok ? <Check className="size-4 text-success" /> : <CircleAlert className="size-4 shrink-0 text-danger" />} {message.text}
         </p>
       )}
 
@@ -119,8 +136,7 @@ export function TaskList({
                     <button
                       type="button"
                       aria-label={`Marker ${t.title} som gjort`}
-                      disabled={pending}
-                      onClick={() => run(() => markDone(t.id))}
+                      onClick={() => done(t)}
                       className="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-border active:bg-muted"
                     />
                     <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => setOpenId(isOpen ? null : t.id)}>
@@ -163,7 +179,12 @@ export function TaskList({
                                 <input
                                   type="checkbox"
                                   checked={c.done}
-                                  onChange={() => run(() => toggleChecklistItem(t.id, i))}
+                                  onChange={() =>
+                                    run(() => toggleChecklistItem(t.id, i, !c.done), {
+                                      id: t.id,
+                                      patch: (now) => ({ checklist: now.checklist.map((x, j) => (j === i ? { ...x, done: !c.done } : x)) }),
+                                    })
+                                  }
                                   className="size-5 accent-[var(--color-primary)]"
                                 />
                                 <span className={cn(c.done && "text-muted-foreground line-through")}>{c.text}</span>
@@ -176,14 +197,20 @@ export function TaskList({
                         <p className="mb-2 text-muted-foreground">Utsett</p>
                         <div className="grid grid-cols-4 gap-2">
                           {(Object.keys(SNOOZE_LABELS) as SnoozePreset[]).map((p) => (
-                            <Button key={p} size="sm" variant="outline" className="px-2" disabled={pending} onClick={() => run(() => snooze(t.id, p))}>
+                            <Button
+                              key={p}
+                              size="sm"
+                              variant="outline"
+                              className="px-2"
+                              onClick={() => run(() => snooze(t.id, p), { id: t.id, patch: () => ({ snoozed_until: snoozeUntil(p).toISOString() }) })}
+                            >
                               {SNOOZE_LABELS[p]}
                             </Button>
                           ))}
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button size="sm" className="flex-1" disabled={pending} onClick={() => run(() => markDone(t.id))}>
+                        <Button size="sm" className="flex-1" onClick={() => done(t)}>
                           <Check /> Gjort
                         </Button>
                         <Link href={`/oppgaver/${t.id}`} className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-surface px-4">

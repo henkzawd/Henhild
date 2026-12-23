@@ -6,6 +6,7 @@ import { itemsForSimple } from "@/lib/menu/leftovers";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
 import { parseWhen } from "@/lib/mcp/common";
 import { describeDue } from "@/lib/tasks/group";
+import { allRows } from "@/lib/supabase/all-rows";
 import { monthReports } from "@/lib/budget/categories";
 
 /**
@@ -16,7 +17,7 @@ export type Ctx = { admin: SupabaseClient; householdId: string; userId: string }
 
 export type Dinner = { id: string; plan_id: string; date: string; title: string; recipe_id: string | null; status: string; adults: number; children: number; note: string | null };
 
-export async function changeContext(ctx: Ctx, today: string) {
+export async function changeContext(ctx: Ctx, today: string, { quickly = false } = {}) {
   const { admin, householdId, userId } = ctx;
   const [items, tasks, entries, recipes, events] = await Promise.all([
     admin.from("shopping_items").select("id, name, quantity, unit").eq("household_id", householdId).eq("checked", false).limit(200),
@@ -35,7 +36,7 @@ export async function changeContext(ctx: Ctx, today: string) {
       .lte("date", addDays(today, 20))
       .order("date"),
     admin.from("recipes").select("id, title, tags, total_minutes").eq("household_id", householdId).eq("archived", false).limit(300),
-    householdEvents(admin, householdId, today, addDays(today, 20)).catch(() => [] as HouseholdEvent[]),
+    householdEvents(admin, householdId, today, addDays(today, 20), { quickly }).catch(() => [] as HouseholdEvent[]),
   ]);
   type EntryRow = {
     id: string;
@@ -96,7 +97,8 @@ export async function removeItems(ctx: Ctx, c: ChangeContext, ids: string[]) {
 export async function removeTasks(ctx: Ctx, c: ChangeContext, ids: string[]) {
   const tasks = c.tasks.filter((t) => ids.includes(t.id));
   if (!tasks.length) return [];
-  await ctx.admin.from("tasks").delete().eq("household_id", ctx.householdId).in("id", tasks.map((t) => t.id));
+  const { error } = await ctx.admin.from("tasks").delete().eq("household_id", ctx.householdId).in("id", tasks.map((t) => t.id));
+  if (error) return [];
   return tasks.map((t) => t.title);
 }
 
@@ -105,8 +107,8 @@ export async function moveTask(ctx: Ctx, c: ChangeContext, id: string, when: str
   const task = c.tasks.find((t) => t.id === id);
   if (!task) return null;
   const due = parseWhen(when);
-  await ctx.admin.from("tasks").update({ due_at: due, snoozed_until: null }).eq("id", id).eq("household_id", ctx.householdId);
-  return task.title;
+  const { error } = await ctx.admin.from("tasks").update({ due_at: due, month_day: null, notified_at: null, snoozed_until: null }).eq("id", id).eq("household_id", ctx.householdId);
+  return error ? null : task.title;
 }
 
 const resync = async (ctx: Ctx, planIds: string[]) => (await followMenu(ctx, planIds)).changed;
@@ -249,6 +251,11 @@ export async function addLocalEvent(ctx: Ctx, c: ChangeContext, e: NewEvent, peo
   return { title: e.tittel.trim(), person: person?.first ?? null, evening, dinner: evening ? (c.dinners.find((d) => d.date === e.dato) ?? null) : null };
 }
 
+/** Whether the text may ask about something, so the facts for answers are worth fetching. Rather once too often. */
+export function mayAsk(text: string) {
+  return /\?|(^|[^\p{L}])(hva|hvor|hvem|hvilke[nt]?|hvordan|når|kan|har vi|er det|mangler|trenger|ingrediens\p{L}*|budsjett\p{L}*|brukt|bruker|penger|kroner|kr|råd|spar\p{L}*|pris\p{L}*|kost\p{L}*|ønske\p{L}*)([^\p{L}]|$)/iu.test(text);
+}
+
 /** Extra facts so the box can answer questions ("hva mangler til tacoen?", "hvor mye har vi brukt på mat?"). */
 export async function questionFacts(ctx: Ctx, c: ChangeContext, today: string) {
   const recipeIds = [...new Set(c.dinners.map((d) => d.recipe_id).filter((x): x is string => !!x))];
@@ -259,7 +266,16 @@ export async function questionFacts(ctx: Ctx, c: ChangeContext, today: string) {
       ? ctx.admin.from("recipe_ingredients").select("recipe_id, name, quantity, unit, optional").in("recipe_id", recipeIds).eq("household_id", ctx.householdId)
       : Promise.resolve({ data: [] as { recipe_id: string; name: string; quantity: number | null; unit: string | null; optional: boolean }[] }),
     ctx.admin.from("wishes").select("title, last_price, last_store, target_price").eq("household_id", ctx.householdId).eq("status", "active").limit(50),
-    ctx.admin.from("bank_transactions").select("date, text, amount").eq("household_id", ctx.householdId).gte("date", lastMonthStart).limit(3000),
+    allRows<{ date: string; text: string; amount: number }>((from, to) =>
+      ctx.admin
+        .from("bank_transactions")
+        .select("date, text, amount")
+        .eq("household_id", ctx.householdId)
+        .gte("date", lastMonthStart)
+        .order("date")
+        .order("id")
+        .range(from, to),
+    ),
     ctx.admin.from("bank_merchant_categories").select("merchant_key, category").eq("household_id", ctx.householdId),
     ctx.admin.from("budget_settings").select("income_nok, savings_goal_nok, limits").eq("household_id", ctx.householdId).maybeSingle(),
   ]);
@@ -269,7 +285,7 @@ export async function questionFacts(ctx: Ctx, c: ChangeContext, today: string) {
     byRecipe.set(i.recipe_id, [...(byRecipe.get(i.recipe_id) ?? []), line]);
   }
   const months = monthReports(
-    ((tx.data ?? []) as { date: string; text: string; amount: number }[]).map((t) => ({ ...t, amount: Number(t.amount) })),
+    tx.map((t) => ({ ...t, amount: Number(t.amount) })),
     new Map((overrides.data ?? []).map((o) => [o.merchant_key as string, o.category as string])),
   );
   const money = months

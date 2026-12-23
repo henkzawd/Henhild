@@ -36,9 +36,19 @@ function daysInMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** Moves a date by whole calendar steps in Oslo time, keeping the time of day. */
-export function step(date: Date, recurrence: Exclude<Recurrence, "none">, n: number): Date {
+/**
+ * The day of the month a date stands for. In a short month a task for the 31st lands on the 28th or 30th; monthDay
+ * is what it was set to, and counts as long as the date still is that shortened day (nobody has moved it since).
+ */
+export function dayOfMonth(date: Date, monthDay: number | null | undefined): number {
   const p = osloParts(date);
+  return monthDay && monthDay > p.day && p.day === daysInMonth(p.year, p.month) ? monthDay : p.day;
+}
+
+/** Moves a date by whole calendar steps in Oslo time, keeping the time of day (and the day of the month where it exists). */
+export function step(date: Date, recurrence: Exclude<Recurrence, "none">, n: number, monthDay?: number | null): Date {
+  const p = osloParts(date);
+  const wanted = dayOfMonth(date, monthDay);
   switch (recurrence) {
     case "daily":
     case "after_done":
@@ -50,10 +60,10 @@ export function step(date: Date, recurrence: Exclude<Recurrence, "none">, n: num
       const year = p.year + Math.floor(total / 12);
       const month = (((total % 12) + 12) % 12) + 1;
       // 31 January + 1 month = 28/29 February, not 3 March.
-      return fromOsloParts({ ...p, year, month, day: Math.min(p.day, daysInMonth(year, month)) });
+      return fromOsloParts({ ...p, year, month, day: Math.min(wanted, daysInMonth(year, month)) });
     }
     case "yearly":
-      return fromOsloParts({ ...p, year: p.year + n, day: Math.min(p.day, daysInMonth(p.year + n, p.month)) });
+      return fromOsloParts({ ...p, year: p.year + n, day: Math.min(wanted, daysInMonth(p.year + n, p.month)) });
   }
 }
 
@@ -64,7 +74,7 @@ export function step(date: Date, recurrence: Exclude<Recurrence, "none">, n: num
  * Returns null for one-off tasks.
  */
 export function nextDue(
-  task: { recurrence: Recurrence; recurrence_interval: number; due_at: string | null },
+  task: { recurrence: Recurrence; recurrence_interval: number; due_at: string | null; month_day?: number | null },
   doneAt: Date,
 ): Date | null {
   if (task.recurrence === "none") return null;
@@ -78,10 +88,11 @@ export function nextDue(
     return fromOsloParts({ ...done, hour: time.hour, minute: time.minute, day: done.day + n });
   }
 
-  let next = step(anchor, task.recurrence, n);
+  const monthDay = dayOfMonth(anchor, task.month_day);
+  let next = step(anchor, task.recurrence, n, monthDay);
   let guard = 0;
   while (next.getTime() <= doneAt.getTime() && guard++ < 1000) {
-    next = step(next, task.recurrence, n);
+    next = step(next, task.recurrence, n, monthDay);
   }
   return next;
 }

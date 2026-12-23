@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { sendPush, vapidKeys } from "@/lib/push/server";
 
@@ -34,7 +35,7 @@ export async function savePushSubscription(sub: Sub, userAgent: string) {
 export async function removePushSubscription(endpoint: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  must(await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint));
   return { ok: true as const };
 }
 
@@ -55,5 +56,5 @@ export async function sendTestPush() {
 export async function setNotificationPrefs(prefs: { morning_brief_enabled?: boolean; weekly_summary_enabled?: boolean; notify_tasks?: boolean }) {
   const profile = await requireProfile();
   const supabase = await createClient();
-  await supabase.from("profiles").update(prefs).eq("id", profile.id);
+  must(await supabase.from("profiles").update(prefs).eq("id", profile.id));
 }

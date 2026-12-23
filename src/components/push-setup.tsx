@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BellOff, BellRing, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import {
   savePushSubscription,
   sendTestPush,
 } from "@/app/(app)/innstillinger/push-actions";
+import { useSafeTransition } from "@/components/safe-transition";
 
 type State = "loading" | "unsupported" | "ios-browser" | "off" | "denied" | "on";
 
@@ -36,7 +37,7 @@ async function detect(): Promise<State> {
 export function PushSetup({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<State>("loading");
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   useEffect(() => {
     void detect().then(setState);

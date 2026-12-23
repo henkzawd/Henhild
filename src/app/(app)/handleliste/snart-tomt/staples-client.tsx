@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { formatDay } from "@/lib/dates";
 import { describeInterval } from "@/lib/shopping/running-low";
 import { FIXED_RHYTHMS } from "@/lib/shopping/fixed";
 import { formatQuantity } from "@/lib/recipes/servings";
+import { useSafeTransition } from "@/components/safe-transition";
 import { addFixedItems, addStaple, saveStaple, type StapleInput } from "./actions";
 
 type Row = {
@@ -71,7 +72,7 @@ export function StapleRow({ item }: { item: Row }) {
 export function AddFixed({ ideas, first }: { ideas: string[]; first: boolean }) {
   const [text, setText] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const add = (value: string) =>
     start(async () => {
       const res = await addFixedItems(value);
@@ -151,7 +152,7 @@ function StapleForm({
   const isFixed = v.fixed && v.buy_where === "liste";
   const days = Number(v.interval || 7);
   const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <form

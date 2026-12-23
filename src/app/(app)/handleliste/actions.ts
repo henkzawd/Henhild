@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { mainListId, syncMenuToList } from "@/lib/shopping/server";
 import { buildShoppingFromMenu } from "@/lib/shopping/from-menu";
@@ -28,7 +29,7 @@ export async function renameList(listId: string, name: string): Promise<ActionRe
   await requireProfile();
   if (!name.trim()) return { ok: false, error: "Listen trenger et navn." };
   const supabase = await createClient();
-  await supabase.from("shopping_lists").update({ name: name.trim() }).eq("id", listId);
+  must(await supabase.from("shopping_lists").update({ name: name.trim() }).eq("id", listId));
   revalidatePath("/handleliste");
   return { ok: true };
 }
@@ -37,7 +38,7 @@ export async function archiveList(listId: string): Promise<ActionResult> {
   await requireProfile();
   const supabase = await createClient();
   if ((await mainListId(supabase)) === listId) return { ok: false, error: "Hovedlisten kan ikke slettes." };
-  await supabase.from("shopping_lists").update({ archived: true }).eq("id", listId);
+  must(await supabase.from("shopping_lists").update({ archived: true }).eq("id", listId));
   revalidatePath("/handleliste");
   return { ok: true };
 }
@@ -56,9 +57,7 @@ export async function saveTemplate(listId: string, name: string): Promise<Action
   if (!items?.length) return { ok: false, error: "Listen er tom." };
   const { data: tpl, error } = await supabase.from("shopping_templates").insert({ name: name.trim() }).select("id").single();
   if (error || !tpl) return { ok: false, error: "Kunne ikke lagre malen." };
-  await supabase
-    .from("shopping_template_items")
-    .insert(items.map((i, position) => ({ ...i, template_id: tpl.id, position })));
+  must(await supabase.from("shopping_template_items").insert(items.map((i, position) => ({ ...i, template_id: tpl.id, position }))));
   revalidatePath("/handleliste");
   return { ok: true, message: `Lagret malen «${name.trim()}»` };
 }
@@ -80,7 +79,7 @@ export async function applyTemplate(templateId: string, listId: string): Promise
   const have = new Set((existing ?? []).map((e) => e.name.toLowerCase()));
   const fresh = items.filter((i) => !have.has(i.name.toLowerCase()));
   if (fresh.length) {
-    await supabase.from("shopping_items").insert(fresh.map((i) => ({ ...i, list_id: listId, source: "template" })));
+    must(await supabase.from("shopping_items").insert(fresh.map((i) => ({ ...i, list_id: listId, source: "template" }))));
   }
   return { ok: true, message: `La til ${fresh.length} varer` };
 }
@@ -88,7 +87,7 @@ export async function applyTemplate(templateId: string, listId: string): Promise
 export async function deleteTemplate(templateId: string): Promise<ActionResult> {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("shopping_templates").delete().eq("id", templateId);
+  must(await supabase.from("shopping_templates").delete().eq("id", templateId));
   revalidatePath("/handleliste");
   return { ok: true };
 }

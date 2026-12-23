@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, History, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/recipes/servings";
 import { cn } from "@/lib/utils";
 import { describeTime, DIFFICULTY_LABELS } from "@/lib/recipes/time";
+import { useSafeTransition } from "@/components/safe-transition";
 import { addToMenu, archiveRecipe, logMeal, setPriority, undoRecipeChange, type ActionResult } from "../../actions";
 import { addRecipeToShoppingList } from "../../../handleliste/actions";
 import { CookMode } from "./cook-mode";
@@ -33,7 +34,7 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days }: Pro
   const [choice, setChoice] = useState<Record<string, number>>({});
   const [panel, setPanel] = useState<null | "rate" | "plan">(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useSafeTransition();
   const [cooking, setCooking] = useState(false);
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const time = describeTime(recipe.total_minutes, recipe.active_minutes);

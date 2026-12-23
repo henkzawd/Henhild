@@ -3,6 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { allRows } from "@/lib/supabase/all-rows";
 import { requireProfile } from "@/lib/session";
 import { addDays, todayInOslo } from "@/lib/dates";
 import { summarize } from "@/lib/bank/csv";
@@ -13,13 +14,19 @@ import { askAboutShops, saveShopAnswers, type ShopAnswer, type ShopQuestion } fr
 export async function shopQuestionsFromBudget(): Promise<ShopQuestion[]> {
   const profile = await requireProfile();
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("bank_transactions")
-    .select("date, text, amount")
-    .eq("household_id", profile.household_id)
-    .gte("date", addDays(todayInOslo(), -365))
-    .limit(10000);
-  const transactions = (data ?? []).map((t) => ({ date: t.date as string, text: t.text as string, amount: Number(t.amount) }));
+  const rows = await allRows<{ date: string; text: string; amount: number }>(
+    (from, to) =>
+      admin
+        .from("bank_transactions")
+        .select("date, text, amount")
+        .eq("household_id", profile.household_id)
+        .gte("date", addDays(todayInOslo(), -365))
+        .order("date", { ascending: false })
+        .order("id")
+        .range(from, to),
+    10_000,
+  );
+  const transactions = rows.map((t) => ({ ...t, amount: Number(t.amount) }));
   try {
     return await askAboutShops(admin, { householdId: profile.household_id, userId: profile.id }, summarize(transactions));
   } catch (err) {

@@ -3,8 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/lib/dates";
 import { osloDate } from "@/lib/tasks/group";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
+import { allRows } from "@/lib/supabase/all-rows";
 import { monthReports } from "@/lib/budget/categories";
-import { monthlyAmount, type Billing } from "@/lib/subscriptions";
+import { monthlyAmount, upcomingCharge, type Billing } from "@/lib/subscriptions";
 
 /**
  * The week ahead for one person: dinners, tasks, evening plans, subscriptions that are charged, and how the
@@ -28,7 +29,9 @@ export async function weekSummary(admin: SupabaseClient, householdId: string, us
       .limit(300),
     householdEvents(admin, householdId, weekStart, weekEnd).catch(() => [] as HouseholdEvent[]),
     admin.from("subscriptions").select("name, amount_nok, billing, next_charge").eq("household_id", householdId).eq("active", true),
-    admin.from("bank_transactions").select("date, text, amount").eq("household_id", householdId).gte("date", monthStart).limit(3000),
+    allRows<{ date: string; text: string; amount: number }>((from, to) =>
+      admin.from("bank_transactions").select("date, text, amount").eq("household_id", householdId).gte("date", monthStart).order("date").order("id").range(from, to),
+    ),
     admin.from("bank_merchant_categories").select("merchant_key, category").eq("household_id", householdId),
     admin.from("budget_settings").select("limits, savings_goal_nok, income_nok").eq("household_id", householdId).maybeSingle(),
   ]);
@@ -50,11 +53,12 @@ export async function weekSummary(admin: SupabaseClient, householdId: string, us
 
   const evenings = events.filter((e) => e.time === null || e.time >= "15:00" || e.endDate > e.startDate);
   const charges = (subs.data ?? [])
-    .filter((s) => s.next_charge && s.next_charge >= weekStart && s.next_charge <= weekEnd)
-    .map((s) => ({ name: s.name as string, amount: Math.round(Number(s.amount_nok)), date: s.next_charge as string, perMonth: Math.round(monthlyAmount(Number(s.amount_nok), s.billing as Billing)) }));
+    .map((s) => ({ ...s, date: upcomingCharge(s.next_charge as string | null, s.billing as Billing, weekStart) }))
+    .filter((s) => s.date && s.date <= weekEnd)
+    .map((s) => ({ name: s.name as string, amount: Math.round(Number(s.amount_nok)), date: s.date!, perMonth: Math.round(monthlyAmount(Number(s.amount_nok), s.billing as Billing)) }));
 
   const [month] = monthReports(
-    ((tx.data ?? []) as { date: string; text: string; amount: number }[]).map((t) => ({ ...t, amount: Number(t.amount) })),
+    tx.map((t) => ({ ...t, amount: Number(t.amount) })),
     new Map((overrides.data ?? []).map((o) => [o.merchant_key as string, o.category as string])),
   );
   const limits = (settings.data?.limits ?? {}) as Record<string, number>;
@@ -62,7 +66,7 @@ export async function weekSummary(admin: SupabaseClient, householdId: string, us
     ? {
         month: month.month,
         spent: Math.round(month.spent),
-        lastDate: ((tx.data ?? []) as { date: string }[]).reduce((m, t) => (t.date > m ? t.date : m), ""),
+        lastDate: tx.reduce((m, t) => (t.date > m ? t.date : m), ""),
         categories: Object.entries(month.byCategory)
           .map(([name, spent]) => ({ name, spent: Math.round(spent), limit: limits[name] ?? null }))
           .sort((a, b) => b.spent - a.spent),

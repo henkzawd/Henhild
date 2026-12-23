@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, todayInOslo } from "@/lib/dates";
 import { categorize } from "./categorize";
+import { withoutBought } from "./bought";
 import { fixedIsDue, withFixed, type FixedStaple } from "./fixed";
 import { buildShoppingFromMenu, type MenuEntryInput, type MenuIngredient, type ShoppingDraft } from "./from-menu";
 import { normalizeName } from "./running-low";
@@ -119,12 +120,13 @@ export async function syncMenuToList(
   const listId = await mainListId(supabase, plan.householdId);
   if (!listId) return { error: "Fant ingen handleliste." };
 
-  const { data: openRows } = await supabase
+  const { data: openRows, error: openError } = await supabase
     .from("shopping_items")
-    .select("name, quantity, unit, fixed, meal_plan_id, source, optional")
+    .select("id, name, quantity, unit, fixed, meal_plan_id, source, optional")
     .eq("list_id", listId)
     .eq("checked", false);
-  const open = (openRows ?? []) as { name: string; quantity: number | null; unit: string | null; fixed: boolean; meal_plan_id: string | null; source: string; optional: boolean }[];
+  if (openError) return { error: "Kunne ikke lage handlelisten." };
+  const open = (openRows ?? []) as { id: string; name: string; quantity: number | null; unit: string | null; fixed: boolean; meal_plan_id: string | null; source: string; optional: boolean }[];
   const names = (rows: { name: string }[]) => new Set(rows.map((r) => normalizeName(r.name)));
 
   let fixed: FixedStaple[];
@@ -145,20 +147,25 @@ export async function syncMenuToList(
     });
   }
 
-  await supabase.from("shopping_items").delete().eq("meal_plan_id", planId).eq("checked", false);
-  const drafts = withFixed(buildShoppingFromMenu(plan.entries), fixed, fixedDraft);
-  if (drafts.length) {
-    const { error: insertError } = await supabase.from("shopping_items").insert(
-      drafts.map((d) => ({
-        ...d,
-        list_id: listId,
-        meal_plan_id: planId,
-        // Fixed items of their own count as ordinary buys, so the app keeps learning their rhythm.
-        source: d.fixed && d.note === "Fast vare" ? "app" : source,
-        ...(householdId ? { household_id: householdId } : {}),
-      })),
-    );
-    if (insertError) return { error: "Kunne ikke lage handlelisten." };
+  // Anything already bought for this menu stays bought, also when the basket has been emptied since.
+  const { data: bought, error: boughtError } = await supabase.from("purchase_log").select("item_id, name, quantity, unit").eq("meal_plan_id", planId).limit(1000);
+  if (boughtError) return { error: "Kunne ikke lage handlelisten." };
+  const drafts = withoutBought(
+    withFixed(buildShoppingFromMenu(plan.entries), fixed, fixedDraft),
+    ((bought ?? []) as { item_id: string | null; name: string; quantity: number | null; unit: string | null }[])
+      .filter((p) => !open.some((i) => i.id === p.item_id)) // unticked again
+      .map((p) => ({ ...p, quantity: p.quantity === null ? null : Number(p.quantity) })),
+  );
+  // One step in the database: the list is either the new one or untouched, never empty in between.
+  const { error: saveError } = await supabase.rpc("replace_menu_items", {
+    p_plan_id: planId,
+    p_list_id: listId,
+    // Fixed items of their own count as ordinary buys, so the app keeps learning their rhythm.
+    p_items: drafts.map((d) => ({ ...d, source: d.fixed && d.note === "Fast vare" ? "app" : source })),
+  });
+  if (saveError) {
+    console.error("Could not update the list from the menu", saveError.message);
+    return { error: "Kunne ikke lage handlelisten." };
   }
   return { added: drafts.filter((d) => !d.optional).length, fixed: fixed.length };
 }

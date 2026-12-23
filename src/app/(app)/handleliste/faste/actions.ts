@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { callTool } from "@/lib/mcp/tools";
 import { cleanLines, QUICK_ORDER_COLUMNS, scaleLines, type QuickOrder } from "@/lib/shopping/quick-orders";
@@ -27,7 +28,7 @@ export async function saveQuickOrder(id: string | null, form: FormData): Promise
 export async function deleteQuickOrder(id: string): Promise<Result> {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("quick_orders").delete().eq("id", id);
+  must(await supabase.from("quick_orders").delete().eq("id", id));
   revalidatePath("/handleliste/faste");
   return { ok: true };
 }

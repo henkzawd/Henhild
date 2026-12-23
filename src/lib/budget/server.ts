@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { monthlyAmount, type Billing } from "@/lib/subscriptions";
+import { allRows } from "@/lib/supabase/all-rows";
 import { monthReports, type MonthReport } from "./categories";
 
 export type BudgetSettings = { income_nok: number | null; savings_goal_nok: number | null; limits: Record<string, number> };
@@ -8,20 +9,18 @@ export type BudgetSettings = { income_nok: number | null; savings_goal_nok: numb
 /** Everything the budget page and the advice need: settings, month reports (newest first) and subscriptions. */
 export async function loadBudget(supabase: SupabaseClient, householdId: string) {
   const since = new Date(Date.now() - 400 * 86_400_000).toISOString().slice(0, 10);
-  const rows: { date: string; text: string; amount: number }[] = [];
-  // Supabase returns at most 1000 rows per request.
-  for (let from = 0; from < 20_000; from += 1000) {
-    const { data } = await supabase
-      .from("bank_transactions")
-      .select("date, text, amount")
-      .eq("household_id", householdId)
-      .gte("date", since)
-      .order("date")
-      .order("id")
-      .range(from, from + 999);
-    rows.push(...(data ?? []).map((r) => ({ date: r.date as string, text: r.text as string, amount: Number(r.amount) })));
-    if (!data || data.length < 1000) break;
-  }
+  const rows = (
+    await allRows<{ date: string; text: string; amount: number }>((from, to) =>
+      supabase
+        .from("bank_transactions")
+        .select("date, text, amount")
+        .eq("household_id", householdId)
+        .gte("date", since)
+        .order("date")
+        .order("id")
+        .range(from, to),
+    )
+  ).map((r) => ({ ...r, amount: Number(r.amount) }));
   const [{ data: settings }, { data: overrides }, { data: subs }] = await Promise.all([
     supabase.from("budget_settings").select("income_nok, savings_goal_nok, limits").eq("household_id", householdId).maybeSingle(),
     supabase.from("bank_merchant_categories").select("merchant_key, category").eq("household_id", householdId),

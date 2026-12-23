@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { WeekMark } from "@/components/week-mark";
 import type { Saving } from "@/lib/ai/groceries";
 import { kroner, lineCost, listCost, priceBook, roundTen, toBase, unpriced, type ItemPrice } from "@/lib/shopping/prices";
 import { normalizeName } from "@/lib/shopping/running-low";
 import { cn } from "@/lib/utils";
+import { useSafeTransition } from "@/components/safe-transition";
 import { fillMissingPrices, findSavings } from "./week-actions";
 import type { Item } from "./shopping-list";
 
@@ -144,7 +145,7 @@ export function WeekSum({
 function Savings({ listId, items, onDrop, onSwap }: { listId: string; items: Item[]; onDrop: (id: string) => void; onSwap: (id: string, to: string) => void }) {
   const [savings, setSavings] = useState<Saving[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const shown = savings?.filter((s) => items.some((i) => i.id === s.itemId));
 
   return (

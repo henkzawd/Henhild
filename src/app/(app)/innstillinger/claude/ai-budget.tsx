@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useSafeTransition } from "@/components/safe-transition";
 import { setAiBudget } from "./actions";
 
 const kr = (n: number) => `${n.toLocaleString("nb-NO", { maximumFractionDigits: n < 10 ? 2 : 0 })} kr`;
@@ -10,7 +11,7 @@ const kr = (n: number) => `${n.toLocaleString("nb-NO", { maximumFractionDigits: 
 export function AiBudget({ spent, budget, hasKey }: { spent: number; budget: number; hasKey: boolean }) {
   const [value, setValue] = useState(String(budget));
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const share = budget > 0 ? Math.min(1, spent / budget) : 1;
 
   return (

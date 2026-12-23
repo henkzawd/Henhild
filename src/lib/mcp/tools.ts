@@ -1,7 +1,7 @@
 import "server-only";
 import { addDays, mondayOf, todayInOslo } from "@/lib/dates";
 import { formatQuantity } from "@/lib/recipes/servings";
-import { itemKey, parseQuickInput } from "@/lib/shopping/parse-input";
+import { itemKey, mergeItems, parseQuickInput, type QuickItem } from "@/lib/shopping/parse-input";
 import { mainListId, syncMenuToList } from "@/lib/shopping/server";
 import { loadRegularItems } from "@/lib/shopping/running-low-server";
 import { normalizeName } from "@/lib/shopping/running-low";
@@ -10,7 +10,8 @@ import { describeRecurrence, osloParts, type Recurrence } from "@/lib/tasks/recu
 import { describeDue, osloDate } from "@/lib/tasks/group";
 import { sendPush } from "@/lib/push/server";
 import { householdEvents } from "@/lib/calendar/server";
-import { isBilling, monthlyAmount, SUBSCRIPTION_COLUMNS, syncRenewalTask, type Billing, type Subscription } from "@/lib/subscriptions";
+import { isBilling, monthlyAmount, SUBSCRIPTION_COLUMNS, syncRenewalTask, upcomingCharge, type Billing, type Subscription } from "@/lib/subscriptions";
+import { pickByName } from "./pick";
 import { DATE, int, log, parseWhen, str, ToolError, type McpContext, type Tool } from "./common";
 import { CHANGE_TOOLS } from "./change-tools";
 import { INGREDIENT_COLUMNS, RECIPE_COLUMNS, recipeOut, type IngredientRow, type RecipeRow } from "./recipe-edit";
@@ -66,6 +67,11 @@ function priceInBackground(ctx: McpContext, planId: string) {
     // Not in a request (tests): the app asks when the menu is opened instead.
   }
 }
+
+const didYouMean = (other: object) => {
+  const like = "like" in other ? (other.like as string[]) : [];
+  return like.length ? ` Mente du ${like.map((l) => `«${l}»`).join(", ")}?` : "";
+};
 
 const RECURRENCES: Recurrence[] = ["none", "daily", "weekly", "monthly", "yearly", "after_done"];
 
@@ -141,34 +147,53 @@ export const TOOLS: Tool[] = [
       const raw = Array.isArray(args.varer) ? args.varer.filter((v): v is string => typeof v === "string") : [];
       if (!raw.length) throw new ToolError("Ingen varer oppgitt.");
       const listId = await findList(ctx, str(args.liste));
-      const { data: existing } = await ctx.admin
+      const { data: existing, error: readError } = await ctx.admin
         .from("shopping_items")
         .select("id, name, unit, quantity")
         .eq("list_id", listId)
         .eq("checked", false);
-      const added: string[] = [];
-      for (const item of raw.flatMap((r) => parseQuickInput(r))) {
-        const same = (existing ?? []).find((e) => itemKey(e.name, e.unit) === itemKey(item.name, item.unit));
-        if (same) {
-          const quantity =
-            same.quantity !== null && item.quantity !== null ? Number(same.quantity) + item.quantity : (item.quantity ?? same.quantity);
-          await ctx.admin.from("shopping_items").update({ quantity, optional: false }).eq("id", same.id);
-        } else {
-          await ctx.admin.from("shopping_items").insert({
-            household_id: ctx.householdId,
-            list_id: listId,
-            name: item.name,
-            quantity: item.quantity,
-            unit: item.unit,
-            category: item.category,
-            source: "claude",
-            created_by: ctx.userId,
-          });
-        }
-        added.push(item.name);
-      }
+      if (readError) throw new ToolError("Fikk ikke lest handlelisten. Prøv igjen.");
+      // The same thing twice in one message is one line, so nothing is added up from an old amount.
+      const wanted = mergeItems(raw.flatMap((r) => parseQuickInput(r)));
+      if (!wanted.length) throw new ToolError("Ingen varer oppgitt.");
+      const same = (item: QuickItem) => (existing ?? []).find((e) => itemKey(e.name, e.unit) === itemKey(item.name, item.unit));
+      const fresh = wanted.filter((w) => !same(w));
+      const saved = await Promise.all([
+        fresh.length
+          ? ctx.admin
+              .from("shopping_items")
+              .insert(
+                fresh.map((item) => ({
+                  household_id: ctx.householdId,
+                  list_id: listId,
+                  name: item.name,
+                  quantity: item.quantity,
+                  unit: item.unit,
+                  category: item.category,
+                  source: "claude",
+                  created_by: ctx.userId,
+                })),
+              )
+              .then(({ error }) => ({ names: fresh.map((f) => f.name), error }))
+          : { names: [] as string[], error: null },
+        ...wanted
+          .filter((w) => same(w))
+          .map((item) => {
+            const line = same(item)!;
+            const quantity = line.quantity !== null && item.quantity !== null ? Number(line.quantity) + item.quantity : (item.quantity ?? line.quantity);
+            return ctx.admin
+              .from("shopping_items")
+              .update({ quantity, optional: false })
+              .eq("id", line.id)
+              .then(({ error }) => ({ names: [item.name], error }));
+          }),
+      ]);
+      const added = saved.filter((x) => !x.error).flatMap((x) => x.names);
+      const failed = saved.filter((x) => x.error).flatMap((x) => x.names);
+      if (failed.length) console.error("Could not add items", saved.find((x) => x.error)?.error?.message);
+      if (!added.length) throw new ToolError("Kunne ikke legge til varene. Prøv igjen.");
       await log(ctx, "added_items", "shopping_list", listId, { items: added });
-      return { lagt_til: added };
+      return { lagt_til: added, ...(failed.length ? { ikke_lagret: failed } : {}) };
     },
   },
   {
@@ -187,11 +212,11 @@ export const TOOLS: Tool[] = [
         .from("shopping_items")
         .select("id, name")
         .eq("list_id", listId)
-        .eq("checked", false)
-        .ilike("name", `%${name.replace(/[%_]/g, "")}%`);
-      const match = (data ?? []).find((d) => d.name.toLowerCase() === name.toLowerCase()) ?? data?.[0];
-      if (!match) throw new ToolError(`Fant ikke «${name}» på listen.`);
-      await ctx.admin.from("shopping_items").update({ checked: true, checked_by: ctx.userId }).eq("id", match.id);
+        .eq("checked", false);
+      const { match, ...other } = pickByName(data ?? [], (d) => d.name as string, name);
+      if (!match) throw new ToolError(`Fant ikke «${name}» på listen, så ingenting er huket av.${didYouMean(other)}`);
+      const { error } = await ctx.admin.from("shopping_items").update({ checked: true, checked_by: ctx.userId }).eq("id", match.id);
+      if (error) throw new ToolError(`Kunne ikke huke av «${match.name}». Prøv igjen.`);
       await log(ctx, "checked_item", "shopping_item", match.id, { name: match.name });
       return { huket_av: match.name };
     },
@@ -285,16 +310,16 @@ export const TOOLS: Tool[] = [
       properties: { id: { type: "string" }, tittel: { type: "string", description: "Brukes hvis id ikke er kjent." } },
     },
     run: async (ctx, args) => {
-      let query = ctx.admin.from("tasks").select(TASK_COLUMNS).eq("household_id", ctx.householdId).is("completed_at", null);
       const id = str(args.id);
       const title = str(args.tittel);
-      if (id) query = query.eq("id", id);
-      else if (title) query = query.ilike("title", `%${title.replace(/[%_]/g, "")}%`);
-      else throw new ToolError("Oppgi id eller tittel.");
-      const { data } = await query.limit(1);
-      const task = data?.[0] as TaskRow | undefined;
-      if (!task || (task.is_private && task.created_by !== ctx.userId)) throw new ToolError("Fant ikke oppgaven.");
-      await completeTask(ctx.admin, task, ctx.userId);
+      if (!id && !title) throw new ToolError("Oppgi id eller tittel.");
+      const query = ctx.admin.from("tasks").select(TASK_COLUMNS).eq("household_id", ctx.householdId).is("completed_at", null);
+      const { data } = await (id ? query.eq("id", id) : query);
+      const mine = ((data ?? []) as TaskRow[]).filter((t) => !t.is_private || t.created_by === ctx.userId);
+      const { match: task, ...other } = id ? { match: mine[0] ?? null } : pickByName(mine, (t) => t.title, title!);
+      if (!task) throw new ToolError(`Fant ikke oppgaven, så ingenting er fullført.${didYouMean(other)}`);
+      const res = await completeTask(ctx.admin, task, ctx.userId);
+      if (res === "failed") throw new ToolError(`Kunne ikke fullføre «${task.title}». Prøv igjen.`);
       await log(ctx, "completed_task", "task", task.id, { title: task.title });
       return { gjort: task.title };
     },
@@ -443,8 +468,6 @@ export const TOOLS: Tool[] = [
           return {
             source,
             row: {
-              plan_id: plan.id,
-              household_id: ctx.householdId,
               date,
               recipe_id: recipeId,
               title: recipeId ? null : title,
@@ -464,11 +487,14 @@ export const TOOLS: Tool[] = [
         if (batches.has(row.date)) Object.assign(row, { extra_portions: row.extra_portions || 2.5, extra_use: "middag" });
       }
 
-      await ctx.admin.from("meal_plan_entries").delete().eq("plan_id", plan.id).in("date", rows.map((r) => r.row.date));
-      const { data: saved } = await ctx.admin.from("meal_plan_entries").insert(rows.map((r) => r.row)).select("id, date");
-      for (const r of rows) {
-        const from = r.source ? (saved ?? []).find((x) => x.date === r.source) : null;
-        if (from) await ctx.admin.from("meal_plan_entries").update({ leftover_of: from.id }).eq("plan_id", plan.id).eq("date", r.row.date);
+      // The old days are replaced in one step: either the whole proposal is saved, or nothing has changed.
+      const { error: saveError } = await ctx.admin.rpc("replace_menu_days", {
+        p_plan_id: plan.id,
+        p_days: rows.map((r) => ({ ...r.row, leftover_from: r.source })),
+      });
+      if (saveError) {
+        console.error("Could not save the menu", saveError.message);
+        throw new ToolError("Kunne ikke lagre menyen. Den gamle er ikke endret. Prøv igjen.");
       }
       await log(ctx, "proposed_menu", "meal_plan", plan.id, { days: rows.length });
       priceInBackground(ctx, plan.id as string);
@@ -668,7 +694,11 @@ export const TOOLS: Tool[] = [
         .select("id, name, amount_nok, billing, next_charge, category, active")
         .eq("household_id", ctx.householdId)
         .order("name");
-      const rows = (data ?? []).map((r) => ({ ...r, amount_nok: Number(r.amount_nok) }));
+      const rows = (data ?? []).map((r) => ({
+        ...r,
+        amount_nok: Number(r.amount_nok),
+        next_charge: upcomingCharge(r.next_charge as string | null, r.billing as Billing, todayInOslo()),
+      }));
       const perMonth = rows.filter((r) => r.active).reduce((sum, r) => sum + monthlyAmount(r.amount_nok, r.billing as Billing), 0);
       return { abonnementer: rows, sum_per_maned: Math.round(perMonth), sum_per_aar: Math.round(perMonth * 12) };
     },

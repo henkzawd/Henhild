@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useSafeTransition } from "@/components/safe-transition";
 import { scanReceipt } from "./actions";
 
 /** Shrinks the photo on the phone first, so it uploads quickly (a receipt is still readable at 2000 px). */
@@ -19,7 +20,7 @@ async function shrink(file: File): Promise<Blob> {
 export function ReceiptScanner() {
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <div>

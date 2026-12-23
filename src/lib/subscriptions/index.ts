@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, formatDay } from "@/lib/dates";
+import { addDays, formatDay, todayInOslo } from "@/lib/dates";
+import { osloDate } from "@/lib/tasks/group";
 import { fromOsloParts } from "@/lib/tasks/recurrence";
 
 export type Billing = "week" | "month" | "quarter" | "halfyear" | "year";
@@ -43,20 +44,28 @@ export function isBilling(v: unknown): v is Billing {
   return typeof v === "string" && v in PER_MONTH;
 }
 
-/** The next charge after the last one we saw, moved forward until it is today or later. */
-export function nextChargeFrom(lastDate: string, billing: Billing, today: string) {
-  const step = (d: string) => {
-    if (billing === "week") return addDays(d, 7);
-    const months = { month: 1, quarter: 3, halfyear: 6, year: 12 }[billing];
-    const [y, m, day] = d.split("-").map(Number);
-    const target = new Date(Date.UTC(y, m - 1 + months, 1));
-    const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-    target.setUTCDate(Math.min(day, last));
-    return target.toISOString().slice(0, 10);
-  };
-  let d = step(lastDate);
-  for (let i = 0; i < 600 && d < today; i++) d = step(d);
-  return d;
+/** The date n billing periods after a date. Counted from the first date, so "den 31." comes back after February. */
+function chargeAfter(date: string, billing: Billing, n: number) {
+  if (billing === "week") return addDays(date, 7 * n);
+  const months = { month: 1, quarter: 3, halfyear: 6, year: 12 }[billing] * n;
+  const [y, m, day] = date.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, last));
+  return target.toISOString().slice(0, 10);
+}
+
+/**
+ * The first charge on or after a day. The saved date is a day it was (or will be) charged and is never moved, so
+ * everything that shows "neste trekk" goes through here.
+ */
+export function upcomingCharge(saved: string | null, billing: Billing, from: string) {
+  if (!saved) return null;
+  for (let n = 0; n < 3000; n++) {
+    const d = chargeAfter(saved, billing, n);
+    if (d >= from) return d;
+  }
+  return null;
 }
 
 export const kr = (n: number) => `${Math.round(n).toLocaleString("nb-NO")} kr`;
@@ -88,12 +97,16 @@ async function syncTask(
     recurrence_interval: task.interval,
     assignee_id: sub.owner_id,
     remind: true,
-    completed_at: null,
-    notified_at: null,
-    snoozed_until: null,
   };
   if (existing) {
-    const { data } = await supabase.from("tasks").update(row).eq("id", existing).select("id");
+    const { data: before } = await supabase.from("tasks").select("due_at").eq("id", existing).maybeSingle();
+    // Only a new date starts the reminder over; a corrected price or name doesn't.
+    const moved = !before?.due_at || Date.parse(before.due_at as string) !== Date.parse(row.due_at);
+    const { data } = await supabase
+      .from("tasks")
+      .update({ ...row, ...(moved ? { completed_at: null, notified_at: null, snoozed_until: null, month_day: null } : {}) })
+      .eq("id", existing)
+      .select("id");
     if (data?.length) return;
   }
   const { data: created } = await supabase.from("tasks").insert(row).select("id").single();
@@ -107,9 +120,15 @@ const longDate = (d: string) => formatDay(d, { day: "numeric", month: "long" });
  * - before each renewal of quarterly, half-yearly and yearly subscriptions;
  * - before the binding period ends (once).
  */
-export async function syncRenewalTask(supabase: SupabaseClient, sub: Subscription) {
+export async function syncRenewalTask(supabase: SupabaseClient, sub: Subscription, today = todayInOslo()) {
   const renews = sub.billing === "year" || sub.billing === "halfyear" || sub.billing === "quarter";
-  const wantsRenewal = sub.active && sub.remind_before_renewal && !!sub.next_charge && renews;
+  let charge = upcomingCharge(sub.next_charge, sub.billing, today);
+  if (charge && sub.reminder_task_id && addDays(charge, -REMIND_DAYS) <= today) {
+    const { data: task } = await supabase.from("tasks").select("due_at").eq("id", sub.reminder_task_id).maybeSingle();
+    // Already dealt with for this renewal (the task has moved on), so keep it at the one after.
+    if (task?.due_at && osloDate(task.due_at as string) > today) charge = upcomingCharge(sub.next_charge, sub.billing, addDays(charge, 1));
+  }
+  const wantsRenewal = sub.active && sub.remind_before_renewal && !!charge && renews;
   await syncTask(
     supabase,
     sub,
@@ -117,8 +136,9 @@ export async function syncRenewalTask(supabase: SupabaseClient, sub: Subscriptio
     wantsRenewal
       ? {
           title: `Fornyes snart: ${sub.name} (${kr(sub.amount_nok)})`,
-          notes: `Trekkes ${longDate(sub.next_charge!)}. Si opp før den tid hvis dere ikke vil fortsette.`,
-          day: addDays(sub.next_charge!, -REMIND_DAYS),
+          // The task repeats by itself, so only a yearly one can name the day.
+          notes: `${sub.billing === "year" ? `Trekkes ${longDate(charge!)}` : "Trekkes om to uker"}. Si opp før den tid hvis dere ikke vil fortsette.`,
+          day: addDays(charge!, -REMIND_DAYS),
           recurrence: sub.billing === "year" ? "yearly" : "monthly",
           interval: sub.billing === "year" ? 1 : sub.billing === "halfyear" ? 6 : 3,
         }

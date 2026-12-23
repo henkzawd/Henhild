@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { FileUp, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import type { BudgetAdvice } from "@/lib/ai/budget";
 import type { BudgetSettings } from "@/lib/budget/server";
 import { askBudgetAdvice, deleteAllTransactions, saveBudgetSettings, setMerchantCategory, uploadBudgetFiles } from "./actions";
 import type { ShopQuestion } from "@/lib/ai/shops";
+import { useSafeTransition } from "@/components/safe-transition";
 import { shopQuestionsFromBudget } from "./shop-actions";
 import { ShopQuestions } from "./shop-questions";
 
@@ -22,7 +23,7 @@ function Message({ message }: { message: Msg }) {
 export function UploadBudgetFiles() {
   const [message, setMessage] = useState<Msg>(null);
   const [questions, setQuestions] = useState<ShopQuestion[]>([]);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   return (
     <>
     <form
@@ -82,7 +83,7 @@ export function UploadBudgetFiles() {
 
 export function BudgetSettingsForm({ settings, categories }: { settings: BudgetSettings; categories: string[] }) {
   const [message, setMessage] = useState<Msg>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const empty = settings.income_nok === null && settings.savings_goal_nok === null;
   return (
     <details className="rounded-lg border border-border bg-surface p-4" open={empty}>
@@ -125,7 +126,7 @@ export function BudgetSettingsForm({ settings, categories }: { settings: BudgetS
 }
 
 export function CategoryPicker({ merchantKey, categories }: { merchantKey: string; categories: string[] }) {
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   return (
     <select
       aria-label="Kategori"
@@ -152,7 +153,7 @@ export function AdvicePanel() {
   const [question, setQuestion] = useState("");
   const [advice, setAdvice] = useState<BudgetAdvice | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   return (
     <section className="rounded-lg border border-border bg-surface p-4">
       <h2 className="flex items-center gap-2 font-medium">
@@ -204,7 +205,7 @@ export function AdvicePanel() {
 }
 
 export function DeleteTransactions({ count }: { count: number }) {
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   return (
     <Button
       variant="ghost"

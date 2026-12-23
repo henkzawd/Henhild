@@ -14,42 +14,67 @@ export const metadata: Metadata = { title: "Handleliste" };
 export const maxDuration = 120;
 
 const ITEM_COLUMNS =
-  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at, order_id, fixed";
+  "id, list_id, name, quantity, unit, category, note, optional, alternatives, source, checked, checked_at, created_at, order_id, fixed, updated_at";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ liste?: string }> }) {
   const profile = await requireProfile();
   const { liste } = await searchParams;
+  const loadedAt = new Date().getTime();
   const supabase = await createClient();
 
-  await mainListId(supabase); // makes sure there is at least one list
-  const [{ data: lists }, { data: categories }, { data: templates }] = await Promise.all([
-    supabase.from("shopping_lists").select("id, name").eq("archived", false).order("position").order("created_at"),
+  const household = profile.household_id;
+  const today = todayInOslo();
+
+  const readLists = async () => {
+    const { data } = await supabase.from("shopping_lists").select("id, name").eq("archived", false).order("position").order("created_at");
+    return (data ?? []) as ListInfo[];
+  };
+  const found = readLists().then(async (all) => {
+    if (!all.length && (await mainListId(supabase))) all = await readLists(); // the very first visit
+    const active = all.find((l) => l.id === liste) ?? all[0];
+    if (!active) throw new Error("Fant ingen handleliste");
+    return { all, active, isMain: active.id === all[0].id };
+  });
+  // Everything starts at once; a few things wait only for the one answer they need.
+  const onMain = async <T,>(load: () => PromiseLike<T>, otherwise: T) => (liste && !(await found).isMain ? otherwise : load());
+  const week = shopWeek(supabase, household, today);
+
+  const [
+    { all: allLists, active, isMain: isMainList },
+    { data: items },
+    { data: categories },
+    { data: templates },
+    { data: fastOrders },
+    { suggestions, again },
+    runningLow,
+    weekStart,
+    food,
+    kind,
+    prices,
+    elsewhere,
+    cart,
+    last,
+    { data: plan },
+    fixed,
+    ordered,
+  ] = await Promise.all([
+    found,
+    found.then(({ active }) => supabase.from("shopping_items").select(ITEM_COLUMNS).eq("list_id", active.id).is("order_id", null).order("created_at")),
     supabase.from("categories").select("slug, name, store_order").order("store_order"),
     supabase.from("shopping_templates").select("id, name").order("name"),
-  ]);
-  const { data: fastOrders } = await supabase.from("quick_orders").select("name").order("name");
-  const allLists = (lists ?? []) as ListInfo[];
-  const active = allLists.find((l) => l.id === liste) ?? allLists[0];
-
-  const isMainList = active.id === allLists[0].id;
-  const [{ data: items }, { suggestions, again }, runningLow] = await Promise.all([
-    supabase.from("shopping_items").select(ITEM_COLUMNS).eq("list_id", active.id).is("order_id", null).order("created_at"),
+    supabase.from("quick_orders").select("name").order("name"),
     purchaseSuggestions(supabase),
-    isMainList ? loadRunningLow(supabase, profile.household_id, todayInOslo()) : Promise.resolve([]),
-  ]);
-
-  const household = profile.household_id;
-  const weekStart = await shopWeek(supabase, household, todayInOslo());
-  const [food, kind, prices, elsewhere, cart, last, { data: plan }, fixed, ordered] = await Promise.all([
+    onMain(() => loadRunningLow(supabase, household, today), []),
+    week,
     foodSettings(supabase, household),
-    weekKind(supabase, household, weekStart),
-    isMainList ? loadPrices(supabase, household) : [],
+    week.then((w) => weekKind(supabase, household, w)),
+    onMain(() => loadPrices(supabase, household), []),
     boughtElsewhere(supabase, household),
     pendingCart(supabase, household),
     recentOrder(supabase, household),
-    supabase.from("meal_plans").select("status").eq("household_id", household).eq("week_start", weekStart).maybeSingle(),
-    isMainList ? dueFixedStaples(supabase, household) : [],
-    orderedForWeek(supabase, household, weekStart),
+    week.then((w) => supabase.from("meal_plans").select("status").eq("household_id", household).eq("week_start", w).maybeSingle()),
+    onMain(() => dueFixedStaples(supabase, household), []),
+    week.then((w) => orderedForWeek(supabase, household, w)),
   ]);
   const have = new Set((items ?? []).map((i) => normalizeName(i.name as string)));
   const settled = plan?.status === "approved" || plan?.status === "shopped" || !!last;
@@ -61,6 +86,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
       activeList={active}
       isMainList={isMainList}
       initialItems={(items ?? []) as Item[]}
+      loadedAt={loadedAt}
       categories={categories ?? []}
       suggestions={suggestions}
       again={again}

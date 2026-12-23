@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { kroner, roundTen } from "@/lib/shopping/prices";
+import { useSafeTransition } from "@/components/safe-transition";
 import { markOrdered, undoOrdered } from "./week-actions";
 
 const PROMPT =
@@ -68,7 +69,7 @@ export function OrderBar({
   const started = useSyncExternalStore(subscribe, readStarted, () => false);
   const [typed, setTyped] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const waiting = started || !!order.cart;
 
   // Back from Oda: the cart Claude filled (and its real sum) may be in place now.
@@ -160,7 +161,7 @@ export function OrderBar({
 export function OrderDone({ order, left, onChanged }: { order: { id: string; total: number }; left: number; onChanged: () => void }) {
   const started = useSyncExternalStore(subscribe, readStarted, () => false);
   const [failed, setFailed] = useState(false);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   return (
     <div className="mx-5 mb-3 rounded-lg border border-border bg-accent-soft p-4 text-sm" role="status">
       <div className="flex items-start justify-between gap-3">

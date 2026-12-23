@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { QuickOrder } from "@/lib/shopping/quick-orders";
+import { useSafeTransition } from "@/components/safe-transition";
 import { deleteQuickOrder, orderToList, saveQuickOrder } from "./actions";
 
 export function OrderCard({ order }: { order: QuickOrder }) {
   const [portions, setPortions] = useState(String(order.servings));
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
 
   return (
     <li className="rounded-lg border border-border bg-surface p-4 text-sm">
@@ -69,7 +70,7 @@ export function OrderCard({ order }: { order: QuickOrder }) {
 
 export function OrderForm({ order, onSaved }: { order: QuickOrder | null; onSaved?: () => void }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   return (
     <form
       className="mt-3 space-y-2"

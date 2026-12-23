@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { formatDay } from "@/lib/dates";
 import { kroner } from "@/lib/shopping/prices";
 import type { MonthOrder } from "@/lib/shopping/order";
+import { useSafeTransition } from "@/components/safe-transition";
 import { setOrderTotal } from "../handleliste/week-actions";
 
 /** «Oda i januar: 5 900 av ca. 8 700 kr». From orders marked «Bestilt»; a goal to steer by, not a limit. */
@@ -41,7 +42,7 @@ export function OdaMonth({ month, orders, goal }: { month: string; orders: Month
 function OrderRow({ order }: { order: MonthOrder }) {
   const [value, setValue] = useState(String(order.total));
   const [failed, setFailed] = useState(false);
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const save = () => {
     if (!value || Number(value) === order.total) return setValue(String(order.total));
     start(async () => setFailed(!(await setOrderTotal(order.id, Number(value))).ok));

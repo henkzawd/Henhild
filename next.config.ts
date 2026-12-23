@@ -2,7 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Bank statements are uploaded through a server action (Vercel allows up to 4.5 MB per request).
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // A page seen in the last half minute opens at once when they switch between the tabs.
+  experimental: { serverActions: { bodySizeLimit: "4mb" }, staleTimes: { dynamic: 30 } },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { QuestionDialog } from "@/components/question-dialog";
 import type { ShopQuestion } from "@/lib/ai/shops";
+import { useSafeTransition } from "@/components/safe-transition";
 import { answerShopQuestions } from "./shop-actions";
 
 /** Claude's questions about shops in the bank file, e.g. «Hva kjøper dere vanligvis hos Godt Brød?». */
 export function ShopQuestions({ questions, onDone }: { questions: ShopQuestion[]; onDone: (message: string | null) => void }) {
-  const [busy, start] = useTransition();
+  const [busy, start] = useSafeTransition();
   const [error, setError] = useState<string | null>(null);
   if (!questions.length) return null;
   const send = (svar: string[]) =>

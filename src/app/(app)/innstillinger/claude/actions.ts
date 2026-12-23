@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
 import { hashToken, newToken } from "@/lib/mcp/server";
 
@@ -21,7 +22,7 @@ export async function createApiToken(name: string) {
 export async function revokeApiToken(id: string) {
   await requireProfile();
   const supabase = await createClient();
-  await supabase.from("api_tokens").update({ revoked_at: new Date().toISOString() }).eq("id", id);
+  must(await supabase.from("api_tokens").update({ revoked_at: new Date().toISOString() }).eq("id", id));
   revalidatePath("/innstillinger/claude");
 }
 
