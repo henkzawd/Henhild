@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, todayInOslo } from "@/lib/dates";
 import { categorize } from "./categorize";
-import { withoutBought } from "./bought";
+import { missingForDinner, withoutBought } from "./bought";
 import { fixedIsDue, withFixed, type FixedStaple } from "./fixed";
 import { buildShoppingFromMenu, type MenuEntryInput, type MenuIngredient, type ShoppingDraft } from "./from-menu";
 import { normalizeName } from "./running-low";
@@ -30,6 +30,7 @@ type PlanRow = {
   id: string;
   household_id: string;
   entries: {
+    id: string;
     title: string | null;
     adults: number;
     children: number;
@@ -46,15 +47,16 @@ export async function planForShopping(supabase: SupabaseClient, planId: string) 
   const { data } = await supabase
     .from("meal_plans")
     .select(
-      "id, household_id, entries:meal_plan_entries(title, adults, children, extra_portions, items, include_optional, chosen_alternatives, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)))",
+      "id, household_id, entries:meal_plan_entries(id, title, adults, children, extra_portions, items, include_optional, chosen_alternatives, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)))",
     )
     .eq("id", planId)
     .maybeSingle();
   if (!data) return null;
   const plan = data as unknown as PlanRow;
-  const entries: MenuEntryInput[] = plan.entries
+  const entries: (MenuEntryInput & { id: string })[] = plan.entries
     .filter((e) => e.recipe || e.items?.length)
     .map((e) => ({
+      id: e.id,
       recipeTitle: e.recipe?.title ?? e.title ?? "middag",
       baseServings: Number(e.recipe?.base_servings ?? 0),
       adults: e.adults,
@@ -103,6 +105,40 @@ const fixedDraft = (f: FixedStaple): ShoppingDraft => ({
   note: "Fast vare",
 });
 
+/** What is bought for a menu already. Null when it can't be read. */
+async function boughtForMenu(supabase: SupabaseClient, planId: string, open: { id: string }[]) {
+  const { data, error } = await supabase.from("purchase_log").select("item_id, name, quantity, unit").eq("meal_plan_id", planId).limit(1000);
+  if (error) return null;
+  return ((data ?? []) as { item_id: string | null; name: string; quantity: number | null; unit: string | null }[])
+    .filter((p) => !open.some((i) => i.id === p.item_id)) // unticked again
+    .map((p) => ({ ...p, quantity: p.quantity === null ? null : Number(p.quantity) }));
+}
+
+/**
+ * A dinner changed after the week was ordered: puts what it needs beyond the order on the list. Returns the names,
+ * or null if it couldn't be saved.
+ */
+export async function addMissingForDinner(supabase: SupabaseClient, householdId: string, planId: string, entryId: string): Promise<string[] | null> {
+  const [plan, listId] = await Promise.all([planForShopping(supabase, planId), mainListId(supabase, householdId)]);
+  if (!plan || plan.householdId !== householdId || !listId) return null;
+  const { data: rows } = await supabase
+    .from("shopping_items")
+    .select("id, name, quantity, unit")
+    .eq("list_id", listId)
+    .eq("checked", false)
+    .eq("optional", false)
+    .or(`meal_plan_id.eq.${planId},meal_plan_id.is.null`);
+  const open = ((rows ?? []) as { id: string; name: string; quantity: number | null; unit: string | null }[]).map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) }));
+  const bought = await boughtForMenu(supabase, planId, open);
+  if (!bought) return null;
+  const lines = missingForDinner(plan.entries, entryId, [...bought, ...open]);
+  if (!lines.length) return [];
+  const { error } = await supabase
+    .from("shopping_items")
+    .insert(lines.map((l) => ({ ...l, list_id: listId, household_id: householdId, meal_plan_id: planId, source: "menu" })));
+  return error ? null : lines.map((l) => l.name);
+}
+
 /**
  * Replaces the not-yet-bought items that came from this menu with a fresh, merged list.
  * Safe to run again after the menu changes. With addFixed (when the menu is approved) the fixed items that are
@@ -148,13 +184,11 @@ export async function syncMenuToList(
   }
 
   // Anything already bought for this menu stays bought, also when the basket has been emptied since.
-  const { data: bought, error: boughtError } = await supabase.from("purchase_log").select("item_id, name, quantity, unit").eq("meal_plan_id", planId).limit(1000);
-  if (boughtError) return { error: "Kunne ikke lage handlelisten." };
+  const bought = await boughtForMenu(supabase, planId, open);
+  if (!bought) return { error: "Kunne ikke lage handlelisten." };
   const drafts = withoutBought(
     withFixed(buildShoppingFromMenu(plan.entries), fixed, fixedDraft),
-    ((bought ?? []) as { item_id: string | null; name: string; quantity: number | null; unit: string | null }[])
-      .filter((p) => !open.some((i) => i.id === p.item_id)) // unticked again
-      .map((p) => ({ ...p, quantity: p.quantity === null ? null : Number(p.quantity) })),
+    bought,
   );
   // One step in the database: the list is either the new one or untouched, never empty in between.
   const { error: saveError } = await supabase.rpc("replace_menu_items", {

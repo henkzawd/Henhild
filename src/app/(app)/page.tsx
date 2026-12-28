@@ -57,7 +57,7 @@ export default async function TodayPage() {
         <Section title="Middag" href="/mat" icon={<ChefHat />}>
           {s.dinner ? (
             <Link
-              href={s.dinner.recipe ? `/mat/oppskrifter/${s.dinner.recipe.id}` : "/mat"}
+              href={s.dinner.recipe ? `/mat/oppskrifter/${s.dinner.recipe.id}?dag=${today}` : "/mat"}
               className="block rounded-lg border border-border bg-surface p-4 active:bg-muted"
             >
               <p className="text-lg font-medium">{dinnerTitle(s.dinner)}</p>

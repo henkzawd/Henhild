@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, History, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
@@ -16,7 +17,12 @@ import {
 import { cn } from "@/lib/utils";
 import { describeTime, DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { useSafeTransition } from "@/components/safe-transition";
-import { addToMenu, archiveRecipe, logMeal, setPriority, undoRecipeChange, type ActionResult } from "../../actions";
+import { showToast } from "@/components/toast";
+import { formatDay } from "@/lib/dates";
+import type { PlannedDinner } from "@/lib/recipes/queries";
+import { DinnerPanel } from "../../dinner-panel";
+import { FavoriteButton } from "../../favorite-button";
+import { addToMenu, archiveRecipe, keepRecipe, logMeal, setPriority, undoRecipeChange, type ActionResult } from "../../actions";
 import { addRecipeToShoppingList } from "../../../handleliste/actions";
 import { CookMode } from "./cook-mode";
 
@@ -26,11 +32,15 @@ type Props = {
   stats: RecipeStats | null;
   lastChange: { id: string; created_at: string; author: string; change_note: string | null } | null;
   days: { date: string; label: string }[];
+  /** Opened from the menu: the day this is dinner. */
+  dinner: PlannedDinner | null;
+  ai: boolean;
 };
 
-export function RecipeView({ recipe, ingredients, stats, lastChange, days }: Props) {
-  const [adults, setAdults] = useState(DEFAULT_ADULTS);
-  const [children, setChildren] = useState(DEFAULT_CHILDREN);
+export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinner, ai }: Props) {
+  const router = useRouter();
+  const [adults, setAdults] = useState(dinner?.adults || DEFAULT_ADULTS);
+  const [children, setChildren] = useState(dinner?.children ?? DEFAULT_CHILDREN);
   const [choice, setChoice] = useState<Record<string, number>>({});
   const [panel, setPanel] = useState<null | "rate" | "plan">(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -89,7 +99,10 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days }: Pro
 
   return (
     <article className="px-5 pb-8">
-      <h2 className="text-2xl font-medium leading-tight">{recipe.title}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <h2 className="text-2xl font-medium leading-tight">{recipe.title}</h2>
+        {!recipe.one_off && <FavoriteButton recipeId={recipe.id} title={recipe.title} favorite={recipe.favorite} className="-mr-2 -mt-1.5" />}
+      </div>
       {recipe.description && <p className="mt-2 text-muted-foreground">{recipe.description}</p>}
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         {recipe.total_minutes && (
@@ -109,6 +122,34 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days }: Pro
           </span>
         )}
       </p>
+
+      {recipe.one_off && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-sm">
+          <span>Endret bare for denne gangen.</span>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => keepRecipe(recipe.id))}>
+            Behold oppskriften
+          </Button>
+        </div>
+      )}
+
+      {dinner && (
+        <section className="mt-4 rounded-lg border border-border bg-surface p-3" aria-label="Middagen i ukesmenyen">
+          <p className="mb-3 text-sm font-medium">Middag {formatDay(dinner.date, { weekday: "long", day: "numeric", month: "long" }).toLowerCase()}</p>
+          <DinnerPanel
+            date={dinner.date}
+            entry={{ ...dinner, title: recipe.title, isRecipe: true, oneOff: recipe.one_off }}
+            ordered={dinner.ordered}
+            ai={ai}
+            onDone={(text, done, version) => {
+              if (!done) return setMessage(text);
+              if (text) showToast(text);
+              if (version === recipe.id) return;
+              if (version) router.replace(`/mat/oppskrifter/${version}?dag=${dinner.date}`);
+              else router.push("/mat");
+            }}
+          />
+        </section>
+      )}
 
       {lastChange && <ChangeNote change={lastChange} pending={pending} onUndo={() => run(() => undoRecipeChange(lastChange.id))} />}
 
@@ -264,7 +305,7 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days }: Pro
         ) : (
           recipe.source_name && <p>Kilde: {recipe.source_name}</p>
         )}
-        <RemoveRecipe id={recipe.id} title={recipe.title} />
+        {!recipe.one_off && <RemoveRecipe id={recipe.id} title={recipe.title} />}
       </footer>
     </article>
   );

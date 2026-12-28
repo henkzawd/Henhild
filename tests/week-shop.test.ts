@@ -8,7 +8,6 @@ import { pricesFromCart } from "@/lib/shopping/prices-server";
 import { buildShoppingFromMenu } from "@/lib/shopping/from-menu";
 import { regularItems } from "@/lib/shopping/running-low";
 import { isBatchFriendly, itemsForSimple, mealsFrom } from "@/lib/menu/leftovers";
-import { inVariedThrees, type Candidate } from "@/lib/menu/server";
 
 const price = (item_key: string, unit_base: string, pack_price: number | null, pack_amount: number | null = null, source: "oda" | "anslag" = "anslag"): ItemPrice => ({
   item_key,
@@ -130,11 +129,5 @@ describe("big batches", () => {
     expect(isBatchFriendly("Lasagne")).toBe(true);
     expect(isBatchFriendly("Bergensk fiskesuppe", ["fisk", "suppe"])).toBe(false);
     expect(isBatchFriendly("Smashburgere")).toBe(false);
-  });
-
-  it("offers different kinds of food in each group of three", () => {
-    const c = (id: string, tag: string): Candidate => ({ id, title: id, minutes: null, rating: null, tags: [tag], ingredients: [], score: 0 });
-    const picked = inVariedThrees([c("a", "kylling"), c("b", "kylling"), c("c", "fisk"), c("d", "vegetar"), c("e", "kylling")]);
-    expect(picked.map((p) => p.id)).toEqual(["a", "c", "d", "b", "e"]);
   });
 });

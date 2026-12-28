@@ -1,3 +1,5 @@
+import { buildShoppingFromMenu, type MenuEntryInput, type ShoppingDraft } from "./from-menu";
+import { itemKey } from "./parse-input";
 import { toBase } from "./prices";
 import { normalizeName } from "./running-low";
 
@@ -35,4 +37,22 @@ export function withoutBought<T extends Line>(lines: T[], bought: Line[]): T[] {
     out.push({ ...line, quantity: tidy((line.quantity! * (need.amount - have)) / need.amount) });
   }
   return out;
+}
+
+/**
+ * What one dinner needs beyond what the week already has. Counted for the whole week, since the other dinners use the
+ * same groceries, but never more than the dinner itself takes.
+ */
+export function missingForDinner(entries: (MenuEntryInput & { id: string })[], entryId: string, have: Line[]): ShoppingDraft[] {
+  const own = new Map(
+    buildShoppingFromMenu(entries.filter((e) => e.id === entryId))
+      .filter((l) => !l.optional)
+      .map((l) => [itemKey(l.name, l.unit), l]),
+  );
+  const week = buildShoppingFromMenu(entries).filter((l) => !l.optional);
+  return withoutBought(week, have).flatMap((l) => {
+    const mine = own.get(itemKey(l.name, l.unit));
+    if (!mine) return [];
+    return [{ ...mine, quantity: l.quantity === null || mine.quantity === null ? mine.quantity : Math.min(l.quantity, mine.quantity) }];
+  });
 }

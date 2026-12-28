@@ -9,7 +9,7 @@ import { ToolError } from "./common";
  */
 
 export const RECIPE_COLUMNS =
-  "id, title, description, total_minutes, active_minutes, difficulty, tags, priority, base_servings, servings_adults, servings_children, steps, source_url, source_name, archived";
+  "id, title, description, total_minutes, active_minutes, difficulty, tags, priority, favorite, one_off, based_on, base_servings, servings_adults, servings_children, steps, source_url, source_name, archived";
 export const INGREDIENT_COLUMNS = "recipe_id, position, name, quantity, unit, category, optional, note, alternatives";
 
 export type RecipeRow = {
@@ -21,6 +21,9 @@ export type RecipeRow = {
   difficulty: string | null;
   tags: string[];
   priority: string;
+  favorite?: boolean;
+  one_off?: boolean;
+  based_on?: string | null;
   base_servings: number | string;
   servings_adults: number | null;
   servings_children: number | null;
@@ -271,6 +274,7 @@ export function recipeOut(r: RecipeRow, ingredients: IngredientRow[], stats: Sta
     vanskelighet: r.difficulty,
     merkelapper: r.tags,
     prioritert_neste_uke: r.priority === "next_week",
+    favoritt: r.favorite === true,
     karakter: stats?.avg_rating ?? null,
     laget_antall: stats?.times_cooked ?? 0,
     sist_laget: stats?.last_cooked_on ?? null,

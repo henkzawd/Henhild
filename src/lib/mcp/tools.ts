@@ -327,7 +327,7 @@ export const TOOLS: Tool[] = [
   {
     name: "hent_oppskrifter",
     description:
-      "Henter familiens oppskrifter med tid (total og aktiv), vanskelighetsgrad, karakter (1–5), hvor ofte og når de sist ble laget, om de er prioritert neste uke, " +
+      "Henter familiens oppskrifter med tid (total og aktiv), vanskelighetsgrad, om de er favoritt, karakter (1–5), hvor ofte og når de sist ble laget, om de er prioritert neste uke, " +
       "porsjoner (voksne + barn), kilde og ingredienser med mengde og enhet. Bruk dette når du lager ukesmeny: velg retter som deler ingredienser, og varier. " +
       "Med id får du hele oppskriften, også fremgangsmåten og siste endringsnotat. Hent alltid med id før du bruker endre_oppskrift.",
     inputSchema: {
@@ -349,7 +349,8 @@ export const TOOLS: Tool[] = [
       const [{ data: recipes }, { data: stats }, { data: ings }] = await Promise.all([
         ctx.admin.from("recipes").select(RECIPE_COLUMNS).eq("household_id", ctx.householdId).eq("archived", false).order("title"),
         ctx.admin.from("recipe_stats").select("*").eq("household_id", ctx.householdId),
-        ctx.admin.from("recipe_ingredients").select(INGREDIENT_COLUMNS).eq("household_id", ctx.householdId).order("position"),
+        // Only for the recipes listed, so dishes changed for one evening don't push others past the row limit.
+        ctx.admin.from("recipe_ingredients").select(`${INGREDIENT_COLUMNS}, recipe:recipes!inner(archived)`).eq("household_id", ctx.householdId).eq("recipe.archived", false).order("position"),
       ]);
       const search = str(args.sok)?.toLowerCase();
       const maxActive = int(args.maks_aktiv_tid);

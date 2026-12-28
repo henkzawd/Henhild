@@ -58,7 +58,7 @@ export default async function WeekPage({ searchParams }: { searchParams: Promise
                     <span className="flex-1 text-right">
                       {d.title ? (
                         d.recipeId ? (
-                          <Link href={`/mat/oppskrifter/${d.recipeId}`} className="underline">
+                          <Link href={`/mat/oppskrifter/${d.recipeId}?dag=${d.date}`} className="underline">
                             {d.title}
                           </Link>
                         ) : (

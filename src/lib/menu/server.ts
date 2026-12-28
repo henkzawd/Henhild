@@ -1,7 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allRows } from "@/lib/supabase/all-rows";
-import { addDays, formatDay, mondayOf } from "@/lib/dates";
+import { addDays, formatDay, mondayOf, todayInOslo } from "@/lib/dates";
+import { parseIngredientLine } from "@/lib/recipes/parse-ingredient";
 import { portions } from "@/lib/recipes/servings";
 import { buildShoppingFromMenu, type MenuIngredient } from "@/lib/shopping/from-menu";
 import { withFixed } from "@/lib/shopping/fixed";
@@ -9,6 +10,7 @@ import { listCost, priceBook, unpriced, usedCost, type ItemPrice, type PriceLine
 import { loadPrices } from "@/lib/shopping/prices-server";
 import { dueFixedStaples, planForShopping, syncMenuToList } from "@/lib/shopping/server";
 import { isBatchFriendly, itemsForSimple, mealsFrom, type ExtraUse } from "./leftovers";
+import { kindOf, rankDishes, type RankedDish } from "./rank";
 
 type Ctx = { admin: SupabaseClient; householdId: string };
 
@@ -24,10 +26,10 @@ export type Entry = {
   extra_use: ExtraUse | null;
   leftover_of: string | null;
   items: string[];
-  recipe: { title: string; tags: string[] } | null;
+  recipe: { title: string; tags: string[]; priority: string } | null;
 };
 const ENTRY_COLUMNS =
-  "id, plan_id, date, title, recipe_id, adults, children, extra_portions, extra_use, leftover_of, items, recipe:recipes(title, tags)";
+  "id, plan_id, date, title, recipe_id, adults, children, extra_portions, extra_use, leftover_of, items, recipe:recipes(title, tags, priority)";
 const weekday = (d: string) => formatDay(d, { weekday: "long" }).toLowerCase();
 
 async function entryById(ctx: Ctx, id: string): Promise<Entry | null> {
@@ -58,6 +60,21 @@ async function dropRest(ctx: Ctx, sourceId: string) {
   if (!rest.length) return null;
   await ctx.admin.from("meal_plan_entries").delete().in("id", rest.map((r) => r.id));
   return `${formatDay(rest[0].date, { weekday: "long" })} er ledig nå, for der sto restene.`;
+}
+
+/** Swapped out or removed: the family passed on it, so it stops being «prioritert neste uke» and won't just come back. */
+async function dropPriority(ctx: Ctx, entry: Entry) {
+  if (!entry.recipe_id || entry.recipe?.priority !== "next_week") return null;
+  const { data: elsewhere } = await ctx.admin
+    .from("meal_plan_entries")
+    .select("id")
+    .eq("household_id", ctx.householdId)
+    .eq("recipe_id", entry.recipe_id)
+    .neq("id", entry.id)
+    .gte("date", todayInOslo());
+  if (elsewhere?.length) return null;
+  await ctx.admin.from("recipes").update({ priority: "none" }).eq("id", entry.recipe_id).eq("household_id", ctx.householdId);
+  return `${entry.recipe.title} er ikke lenger prioritert for neste uke.`;
 }
 
 /**
@@ -93,6 +110,7 @@ export async function replaceEntry(
     })
     .eq("id", before.id);
   if (error) return null;
+  if (next.recipe?.id !== before.recipe_id) notes.push(await dropPriority(ctx, before));
   if (keepsBatch) {
     const rest = await restOf(ctx, before.id);
     if (rest.length) {
@@ -103,11 +121,25 @@ export async function replaceEntry(
   return { notes: notes.filter((n): n is string => !!n) };
 }
 
+/** The same dinner in another version (see saveDishChange): people, big batch and leftovers stay as they are. */
+export async function switchVersion(ctx: Ctx, entryId: string, recipe: { id: string; title: string }): Promise<{ planId: string; notes: string[] } | null> {
+  const before = await entryById(ctx, entryId);
+  if (!before) return null;
+  if (before.recipe_id !== recipe.id) {
+    const { error } = await ctx.admin.from("meal_plan_entries").update({ recipe_id: recipe.id, title: null, note: null, chosen_alternatives: {} }).eq("id", entryId);
+    if (error) return null;
+  }
+  const rest = await restOf(ctx, entryId);
+  if (rest.length) await ctx.admin.from("meal_plan_entries").update({ title: `Rester: ${recipe.title}` }).in("id", rest.map((r) => r.id));
+  const note = before.recipe_id !== recipe.id ? await dropPriority(ctx, before) : null;
+  return { planId: before.plan_id, notes: note ? [note] : [] };
+}
+
 /** Takes a dinner off the week. */
 export async function removeEntry(ctx: Ctx, entryId: string): Promise<{ planId: string; notes: string[] } | null> {
   const entry = await entryById(ctx, entryId);
   if (!entry) return null;
-  const notes = [await dropRest(ctx, entry.id), await freezeRest(ctx, entry)].filter((n): n is string => !!n);
+  const notes = [await dropRest(ctx, entry.id), await freezeRest(ctx, entry), await dropPriority(ctx, entry)].filter((n): n is string => !!n);
   await ctx.admin.from("meal_plan_entries").delete().eq("id", entry.id);
   return { planId: entry.plan_id, notes };
 }
@@ -220,62 +252,61 @@ export async function inFreezer(supabase: SupabaseClient, householdId: string, b
     .filter((f) => !rows.some((r) => r.date > f.frosset && /fryser/i.test(r.title ?? "") && (r.title ?? "").toLowerCase().includes(f.rett.toLowerCase())));
 }
 
-export type Candidate = { id: string; title: string; minutes: number | null; rating: number | null; tags: string[]; ingredients: string[]; score: number };
+export type Suggestion = RankedDish & {
+  /** Another dinner this week with the same kind of food, e.g. chicken on Thursday. */
+  sameKind: { kind: string; date: string } | null;
+};
 
-/** The family's own recipes that suit a day best: liked, not eaten lately, using what is bought for the week anyway. */
-export async function rankAlternatives(supabase: SupabaseClient, householdId: string, entry: Pick<Entry, "plan_id" | "date" | "recipe_id" | "extra_portions">): Promise<Candidate[]> {
+/** The family's own recipes for one day, best first (see rankDishes). Not what was eaten lately or is planned already. */
+export async function dinnerSuggestions(supabase: SupabaseClient, householdId: string, date: string): Promise<{ suggestions: Suggestion[]; bigBatch: boolean }> {
   const [{ data: recipes }, { data: stats }, { data: recent }, ings] = await Promise.all([
-    supabase.from("recipes").select("id, title, tags, total_minutes, active_minutes, priority").eq("household_id", householdId).eq("archived", false),
-    supabase.from("recipe_stats").select("recipe_id, avg_rating, last_cooked_on").eq("household_id", householdId),
+    supabase.from("recipes").select("id, title, tags, total_minutes, active_minutes, priority, favorite").eq("household_id", householdId).eq("archived", false),
+    supabase.from("recipe_stats").select("recipe_id, avg_rating").eq("household_id", householdId),
     supabase
       .from("meal_plan_entries")
-      .select("date, recipe_id, plan_id")
+      .select("date, recipe_id, items, extra_portions, recipe:recipes(tags, based_on)")
       .eq("household_id", householdId)
-      .gte("date", addDays(entry.date, -14))
-      .lte("date", addDays(entry.date, 7)),
+      .gte("date", addDays(date, -14))
+      .lte("date", addDays(date, 7)),
     allRows<{ recipe_id: string; name: string }>((from, to) =>
       supabase.from("recipe_ingredients").select("recipe_id, name").eq("household_id", householdId).eq("optional", false).order("id").range(from, to),
     ),
   ]);
-  const planned = new Set((recent ?? []).map((r) => r.recipe_id as string));
-  const names = new Map<string, Set<string>>();
-  for (const i of ings) names.set(i.recipe_id, (names.get(i.recipe_id) ?? new Set()).add(i.name.toLowerCase()));
-  const bought = new Set((recent ?? []).filter((r) => r.plan_id === entry.plan_id && r.recipe_id !== entry.recipe_id).flatMap((r) => [...(names.get(r.recipe_id as string) ?? [])]));
-  const day = new Date(`${entry.date}T12:00:00Z`).getUTCDay();
-  const weekend = day === 0 || day === 6;
-  const batch = Number(entry.extra_portions) > 0;
-  type R = { id: string; title: string; tags: string[]; total_minutes: number | null; active_minutes: number | null; priority: string };
-  return ((recipes ?? []) as R[])
-    .filter((r) => !planned.has(r.id) && (!batch || isBatchFriendly(r.title, r.tags)))
+  type Planned = { date: string; recipe_id: string | null; items: string[] | null; extra_portions: number; recipe: { tags: string[]; based_on: string | null } | null };
+  const planned = (recent ?? []) as unknown as Planned[];
+  const others = planned.filter((e) => e.date !== date);
+  const own = planned.find((e) => e.date === date);
+  // A version of a dish counts as the dish, but the original may replace its own version.
+  const taken = new Set([own?.recipe_id, ...others.flatMap((e) => [e.recipe_id, e.recipe?.based_on])]);
+
+  const names = new Map<string, string[]>();
+  for (const i of ings) names.set(i.recipe_id, [...(names.get(i.recipe_id) ?? []), i.name]);
+  const week = others.filter((e) => mondayOf(e.date) === mondayOf(date));
+  const bought = week.flatMap((e) => (e.recipe_id ? (names.get(e.recipe_id) ?? []) : (e.items ?? []).map((line) => parseIngredientLine(line).name)));
+
+  type R = { id: string; title: string; tags: string[]; total_minutes: number | null; active_minutes: number | null; priority: string; favorite: boolean };
+  const dishes = ((recipes ?? []) as R[])
+    .filter((r) => !taken.has(r.id))
     .map((r) => {
-      const s = (stats ?? []).find((x) => x.recipe_id === r.id);
-      const rating = s?.avg_rating == null ? null : Number(s.avg_rating);
-      const shared = [...(names.get(r.id) ?? [])].filter((n) => bought.has(n)).length;
-      const slow = !weekend && (r.active_minutes ?? r.total_minutes ?? 30) > 35;
-      const score =
-        (rating ?? 3.4) * 2 + Math.min(shared, 4) * 0.7 + (r.priority === "next_week" ? 4 : 0) - (slow ? 3 : 0) - (rating !== null && rating < 3 ? 4 : 0) + (r.tags.includes("fredag") && day === 5 ? 1.5 : 0);
-      return { id: r.id, title: r.title, minutes: r.total_minutes, rating, tags: r.tags, ingredients: [...(names.get(r.id) ?? [])], score };
-    })
-    .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, "nb"));
-}
-
-const KIND = ["fisk", "skalldyr", "vegetar", "kylling", "kjøttdeig", "svin", "lam"];
-const kindOf = (tags: string[]) => KIND.find((k) => tags.includes(k)) ?? "annet";
-
-/** Best first, but with different kinds of food in each group of three. */
-export function inVariedThrees(ranked: Candidate[], groups = 3): Candidate[] {
-  const rest = [...ranked];
-  const out: Candidate[] = [];
-  while (out.length < groups * 3 && rest.length) {
-    const three: Candidate[] = [];
-    for (let i = 0; i < rest.length && three.length < 3; ) {
-      if (three.some((p) => kindOf(p.tags) === kindOf(rest[i].tags))) i++;
-      else three.push(...rest.splice(i, 1));
-    }
-    while (three.length < 3 && rest.length) three.push(rest.shift()!);
-    out.push(...three);
-  }
-  return out;
+      const rating = (stats ?? []).find((s) => s.recipe_id === r.id)?.avg_rating;
+      return {
+        id: r.id,
+        title: r.title,
+        tags: r.tags,
+        minutes: r.total_minutes,
+        activeMinutes: r.active_minutes,
+        favorite: r.favorite,
+        rating: rating == null ? null : Number(rating),
+        prioritized: r.priority === "next_week",
+        ingredients: names.get(r.id) ?? [],
+      };
+    });
+  const suggestions = rankDishes(dishes, bought, date).map((d) => {
+    const kind = kindOf(d.tags);
+    const same = kind && week.find((e) => e.recipe && kindOf(e.recipe.tags) === kind);
+    return { ...d, sameKind: same ? { kind: kind!, date: same.date } : null };
+  });
+  return { suggestions, bigBatch: Number(own?.extra_portions ?? 0) > 0 };
 }
 
 /** «Stor porsjon»: one more family dinner of this, for another day, the lunch box or the freezer. Null = just tonight. */

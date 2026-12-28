@@ -29,6 +29,10 @@ export type Recipe = {
   tags: string[];
   steps: string[];
   priority: "none" | "next_week";
+  favorite: boolean;
+  /** Changed for one evening only; not among the family's recipes. */
+  one_off: boolean;
+  based_on: string | null;
 };
 
 export type RecipeStats = {

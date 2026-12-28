@@ -28,7 +28,7 @@ type Entry = {
   extra_portions: number;
   extra_use: ExtraUse | null;
   leftover_of: string | null;
-  recipe: { id: string; title: string; total_minutes: number | null } | null;
+  recipe: { id: string; title: string; total_minutes: number | null; one_off: boolean } | null;
 };
 type Plan = { id: string; week_start: string; status: "draft" | "approved" | "shopped"; entries: Entry[] };
 
@@ -50,7 +50,7 @@ export default async function MenuPage() {
     supabase
       .from("meal_plans")
       .select(
-        "id, week_start, status, entries:meal_plan_entries(id, date, title, note, adults, children, extra_portions, extra_use, leftover_of, recipe:recipes(id, title, total_minutes))",
+        "id, week_start, status, entries:meal_plan_entries(id, date, title, note, adults, children, extra_portions, extra_use, leftover_of, recipe:recipes(id, title, total_minutes, one_off))",
       )
       .in("week_start", [thisWeek, nextWeek]),
     supabase.from("week_marks").select("week_start, kind").in("week_start", [thisWeek, nextWeek]),
@@ -163,15 +163,17 @@ function Week({
             <DayRow
               key={date}
               date={date}
+              ordered={plan?.status === "shopped"}
+              ai={ai}
               entry={
                 entry && {
                   id: entry.id,
                   title: title!,
                   isRecipe: !!entry.recipe,
+                  oneOff: entry.recipe?.one_off ?? false,
                   adults: entry.adults,
                   children: entry.children,
                   extraUse: Number(entry.extra_portions) > 0 ? entry.extra_use : null,
-                  isLeftover: !!source,
                 }
               }
               label={
@@ -181,7 +183,7 @@ function Week({
               }
             >
               {entry?.recipe ? (
-                <Link href={`/mat/oppskrifter/${entry.recipe.id}`} className="block">
+                <Link href={`/mat/oppskrifter/${entry.recipe.id}?dag=${date}`} className="block">
                   {title}
                 </Link>
               ) : title ? (

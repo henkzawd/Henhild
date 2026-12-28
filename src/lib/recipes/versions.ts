@@ -65,6 +65,7 @@ const RESTORED_COLUMNS = [
   "servings_adults",
   "servings_children",
   "steps",
+  "tags",
   "source_url",
   "source_name",
 ];

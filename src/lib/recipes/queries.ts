@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import type { ExtraUse } from "@/lib/menu/leftovers";
 import type { Ingredient, Recipe, RecipeStats } from "./types";
 import { latestVersion } from "./versions";
 
@@ -32,3 +33,26 @@ export async function getRecipe(id: string) {
     lastChange,
   };
 }
+
+/** The dinner this recipe is on a day, when it is the one planned. */
+export async function plannedDinner(recipeId: string, date: string) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("meal_plan_entries")
+    .select("id, date, adults, children, extra_portions, extra_use, plan:meal_plans(status)")
+    .eq("recipe_id", recipeId)
+    .eq("date", date)
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  const e = data as unknown as { id: string; date: string; adults: number; children: number; extra_portions: number; extra_use: ExtraUse | null; plan: { status: string } | null };
+  return {
+    id: e.id,
+    date: e.date,
+    adults: e.adults,
+    children: e.children,
+    extraUse: Number(e.extra_portions) > 0 ? e.extra_use : null,
+    ordered: e.plan?.status === "shopped",
+  };
+}
+export type PlannedDinner = NonNullable<Awaited<ReturnType<typeof plannedDinner>>>;
