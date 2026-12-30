@@ -55,6 +55,7 @@ export const RECIPE_TOOLS: Tool[] = [
         beskrivelse: { type: ["string", "null"] },
         total_min: { type: ["integer", "null"], minimum: 0 },
         aktiv_min: { type: ["integer", "null"], minimum: 0, description: "Minutter noen faktisk jobber. Høyst total_min." },
+        vanskelighet: { type: ["string", "null"], enum: ["enkel", "middels", "krevende", null] },
         porsjoner: {
           type: "object",
           description: "Hvem mengdene gjelder for. Standard 2 voksne + 1 barn.",

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, History, Minus, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, History, Minus, Pencil, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import { ODA_FAVORITE_TAG, type Ingredient, type Recipe, type RecipeStats } from "@/lib/recipes/types";
 import {
@@ -49,6 +50,8 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const time = describeTime(recipe.total_minutes, recipe.active_minutes);
   const factor = scaleFactor(Number(recipe.base_servings), adults, children);
+
+  const editHref = `/mat/oppskrifter/${recipe.id}/endre${dinner ? `?dag=${dinner.date}` : ""}`;
 
   const required = ingredients.filter((i) => !i.optional);
   const optional = ingredients.filter((i) => i.optional);
@@ -188,6 +191,9 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
       >
         <ShoppingBasket /> Handle inn nå
       </Button>
+      <Link href={editHref} className={cn(buttonVariants({ variant: "outline" }), "mt-2 w-full")}>
+        <Pencil /> Endre oppskrift
+      </Link>
 
       {panel === "rate" && <RatePanel pending={pending} onSave={(r, c) => run(() => logMeal(recipe.id, r, c))} />}
       {panel === "plan" && (
@@ -305,6 +311,11 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
         ) : (
           recipe.source_name && <p>Kilde: {recipe.source_name}</p>
         )}
+        <p>
+          <Link href={editHref} className="text-foreground underline">
+            Endre oppskriften
+          </Link>
+        </p>
         {!recipe.one_off && <RemoveRecipe id={recipe.id} title={recipe.title} />}
       </footer>
     </article>

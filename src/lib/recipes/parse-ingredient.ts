@@ -18,7 +18,7 @@ const UNICODE_FRACTIONS: Record<string, number> = { "½": 0.5, "¼": 0.25, "¾":
 
 export type ParsedIngredient = { quantity: number | null; unit: string | null; name: string };
 
-function parseNumber(token: string): number | null {
+export function parseNumber(token: string): number | null {
   if (UNICODE_FRACTIONS[token] !== undefined) return UNICODE_FRACTIONS[token];
   const mixed = token.match(/^(\d+)([½¼¾⅓⅔])$/);
   if (mixed) return Number(mixed[1]) + UNICODE_FRACTIONS[mixed[2]];

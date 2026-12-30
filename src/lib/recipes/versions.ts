@@ -61,6 +61,7 @@ const RESTORED_COLUMNS = [
   "description",
   "total_minutes",
   "active_minutes",
+  "difficulty",
   "base_servings",
   "servings_adults",
   "servings_children",

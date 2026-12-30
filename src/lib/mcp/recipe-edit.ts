@@ -151,8 +151,13 @@ function describeIngredientChanges(before: IngredientRow[], after: IngredientRow
     removed.length && `fjernet ${removed.join(", ")}`,
     amounts.length && `endret ${amounts.join(", ")}`,
   ].filter(Boolean);
-  const reordered = !parts.length && before.map((i) => key(i.name)).join("|") !== after.map((i) => key(i.name)).join("|");
-  return { changed: parts.length > 0 || reordered, text: parts.length ? `ingredienser (${parts.join("; ")})` : "ingredienser (ny rekkefølge)" };
+  // Compared line by line, since the same item can be in the list twice (butter for frying and for the sauce).
+  const lines = (list: IngredientRow[]) => JSON.stringify(list.map((i) => [capitalize(i.name.trim()), num(i.quantity), i.unit || null, i.optional, i.note || null]));
+  const reordered = before.map((i) => key(i.name)).sort().join("|") === after.map((i) => key(i.name)).sort().join("|");
+  return {
+    changed: lines(before) !== lines(after),
+    text: parts.length ? `ingredienser (${parts.join("; ")})` : reordered ? "ingredienser (ny rekkefølge)" : "ingredienser",
+  };
 }
 
 /** Checks the arguments for endre_oppskrift against the recipe as it is now. Throws ToolError with a message for Claude. */
@@ -184,6 +189,12 @@ export function planRecipeEdit(args: Record<string, unknown>, recipe: RecipeRow,
   }
   if (has(args, "total_min")) set("total_minutes", total, "total tid", total === recipe.total_minutes);
   if (has(args, "aktiv_min")) set("active_minutes", active, "aktiv tid", active === recipe.active_minutes);
+
+  if (has(args, "vanskelighet")) {
+    const d = args.vanskelighet;
+    if (d !== null && !["enkel", "middels", "krevende"].includes(d as string)) throw new ToolError("vanskelighet må være enkel, middels, krevende eller null.");
+    set("difficulty", d, "vanskelighetsgrad", d === recipe.difficulty);
+  }
 
   if (has(args, "porsjoner")) {
     const p = args.porsjoner;
@@ -235,7 +246,7 @@ export function planRecipeEdit(args: Record<string, unknown>, recipe: RecipeRow,
     set("source_name", name, "kildenavn", name === recipe.source_name);
   }
 
-  const sent = ["tittel", "beskrivelse", "total_min", "aktiv_min", "porsjoner", "ingredienser", "fremgangsmate", "kilde_url", "kilde_navn"];
+  const sent = ["tittel", "beskrivelse", "total_min", "aktiv_min", "vanskelighet", "porsjoner", "ingredienser", "fremgangsmate", "kilde_url", "kilde_navn"];
   if (!sent.some((k) => has(args, k))) throw new ToolError("Ingenting å endre: send med minst ett felt i tillegg til id.");
 
   const givenNote = typeof args.endringsnotat === "string" ? args.endringsnotat.trim().slice(0, 500) : "";

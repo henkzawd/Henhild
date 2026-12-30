@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
@@ -28,6 +28,7 @@ import { ToolError } from "@/lib/mcp/common";
 import { dishDiff, DishChangeSchema, versionTitle, type DishChange, type DishDiff, type SaveAs } from "@/lib/recipes/dish-change";
 import { scaleFactor } from "@/lib/recipes/servings";
 import { ODA_FAVORITE_TAG } from "@/lib/recipes/types";
+import { formToEdit, RecipeFormSchema, type RecipeForm } from "@/lib/recipes/edit-form";
 import { restoreRecipeVersion, saveRecipeChange } from "@/lib/recipes/versions";
 
 export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
@@ -96,6 +97,35 @@ export async function keepRecipe(recipeId: string): Promise<ActionResult> {
   must(await supabase.from("recipes").update({ title, archived: false, one_off: false }).eq("id", recipeId));
   revalidatePath("/mat", "layout");
   return { ok: true, message: "Lagret i oppskriftene" };
+}
+
+/** «Endre oppskrift»: saves what was changed in the form. Works for every recipe, however it was added. */
+export async function editRecipe(recipeId: string, input: RecipeForm, day: string | null): Promise<ActionResult> {
+  const profile = await requireProfile();
+  const parsed = RecipeFormSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Noe av teksten er for lang. Kort ned og prøv igjen." };
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id, userId: profile.id };
+  const found = await loadRecipe(ctx, recipeId);
+  if (!found) return { ok: false, error: "Fant ikke oppskriften." };
+  const res = formToEdit(parsed.data, found.recipe, found.ingredients);
+  if ("error" in res) return { ok: false, error: res.error };
+  if (res.edit) {
+    const versionId = await saveRecipeChange(ctx.admin, {
+      recipeId,
+      householdId: ctx.householdId,
+      changes: res.edit.changes,
+      ingredients: res.edit.ingredients,
+      note: res.edit.note,
+      author: profile.display_name.split(" ")[0] || "Appen",
+      source: "app",
+    });
+    if (!versionId) return { ok: false, error: "Kunne ikke lagre endringen. Prøv igjen." };
+    await logActivity("edited_recipe", "recipe", recipeId, { changed: res.edit.changed, version_id: versionId });
+    if (await refreshMenusUsingRecipe(ctx.admin, recipeId, mondayOf(todayInOslo()), "menu", ctx.householdId).catch(() => false)) revalidatePath("/handleliste");
+    revalidatePath("/mat", "layout");
+  }
+  const query = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? `?dag=${day}` : "";
+  redirect(`/mat/oppskrifter/${recipeId}${query}`, RedirectType.replace);
 }
 
 /** "Angre endringen": puts the recipe back as it was before the latest change (the undo is saved in the history too). */
