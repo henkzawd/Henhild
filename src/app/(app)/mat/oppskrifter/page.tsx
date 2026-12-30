@@ -6,11 +6,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import { listRecipes, type RecipeListItem } from "@/lib/recipes/queries";
 import { ODA_FAVORITE_TAG } from "@/lib/recipes/types";
-import { cn } from "@/lib/utils";
 import { DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { createClient } from "@/lib/supabase/server";
 import { restoreRecipe } from "../actions";
 import { FavoriteButton } from "../favorite-button";
+import { RecipeList } from "./recipe-list";
 
 export const metadata: Metadata = { title: "Oppskrifter" };
 
@@ -64,43 +64,24 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
 
   return (
     <div className="px-5">
-      <div className="mb-4 flex gap-2 overflow-x-auto">
-        {(Object.keys(SORTS) as SortKey[]).map((key) => (
-          <Link
-            key={key}
-            href={href(key, onlyEasy)}
-            className={cn(
-              "shrink-0 rounded-full border px-4 py-2 text-sm",
-              sort === key ? "border-foreground bg-surface font-medium" : "border-border text-muted-foreground",
-            )}
-          >
-            {SORTS[key].label}
-          </Link>
-        ))}
-      </div>
-      <div className="-mt-2 mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-        <span className="shrink-0">{recipes.length} oppskrifter</span>
-        <span className="flex flex-wrap justify-end gap-2">
-          <Link href={href(sort, onlyEasy, onlyOda, !onlyFavorites)} className={cn("rounded-full px-3 py-1", onlyFavorites ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
-            Favoritter
-          </Link>
-          <Link href={href(sort, onlyEasy, !onlyOda)} className={cn("rounded-full px-3 py-1", onlyOda ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
-            Oda-favoritter
-          </Link>
-          <Link href={href(sort, !onlyEasy)} className={cn("rounded-full px-3 py-1", onlyEasy ? "bg-primary text-primary-foreground" : "bg-muted text-foreground")}>
-            Bare enkle
-          </Link>
-        </span>
-      </div>
-
-      {recipes.length === 0 ? (
-        <EmptyState icon={<ChefHat />} title={onlyFavorites ? "Ingen favoritter her ennå" : "Ingen oppskrifter ennå"}>
-          {onlyFavorites ? "Trykk på hjertet ved en oppskrift dere liker." : "Lim inn en lenke til en oppskrift du liker, eller skriv inn en selv."}
-        </EmptyState>
-      ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-          {recipes.map((r) => (
-            <li key={r.id} className="flex items-center pr-1.5">
+      <RecipeList
+        sorts={(Object.keys(SORTS) as SortKey[]).map((key) => ({ label: SORTS[key].label, href: href(key, onlyEasy), active: sort === key }))}
+        filters={[
+          { label: "Favoritter", href: href(sort, onlyEasy, onlyOda, !onlyFavorites), active: onlyFavorites },
+          { label: "Oda-favoritter", href: href(sort, onlyEasy, !onlyOda), active: onlyOda },
+          { label: "Bare enkle", href: href(sort, !onlyEasy), active: onlyEasy },
+        ]}
+        empty={
+          <EmptyState icon={<ChefHat />} title={onlyFavorites ? "Ingen favoritter her ennå" : "Ingen oppskrifter ennå"}>
+            {onlyFavorites ? "Trykk på hjertet ved en oppskrift dere liker." : "Lim inn en lenke til en oppskrift du liker, eller skriv inn en selv."}
+          </EmptyState>
+        }
+        recipes={recipes.map((r) => ({
+          id: r.id,
+          title: r.title,
+          keywords: [r.description, ...r.tags, ...r.ingredientNames].filter(Boolean).join(" "),
+          row: (
+            <>
               <Link href={`/mat/oppskrifter/${r.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-1 active:bg-muted">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{r.title}</p>
@@ -127,10 +108,10 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
                 )}
               </Link>
               <FavoriteButton recipeId={r.id} title={r.title} favorite={r.favorite} />
-            </li>
-          ))}
-        </ul>
-      )}
+            </>
+          ),
+        }))}
+      />
 
       <Link
         href="/mat/oppskrifter/ny"

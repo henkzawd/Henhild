@@ -4,16 +4,20 @@ import type { ExtraUse } from "@/lib/menu/leftovers";
 import type { Ingredient, Recipe, RecipeStats } from "./types";
 import { latestVersion } from "./versions";
 
-export type RecipeListItem = Recipe & { stats: RecipeStats | null };
+export type RecipeListItem = Recipe & { stats: RecipeStats | null; ingredientNames: string[] };
 
 export async function listRecipes(): Promise<RecipeListItem[]> {
   const supabase = await createClient();
   const [{ data: recipes }, { data: stats }] = await Promise.all([
-    supabase.from("recipes").select("*").eq("archived", false).order("title"),
+    supabase.from("recipes").select("*, recipe_ingredients(name)").eq("archived", false).order("title"),
     supabase.from("recipe_stats").select("*"),
   ]);
   const byId = new Map((stats ?? []).map((s) => [s.recipe_id as string, s as RecipeStats]));
-  return (recipes ?? []).map((r) => ({ ...(r as Recipe), stats: byId.get(r.id) ?? null }));
+  return (recipes ?? []).map(({ recipe_ingredients, ...r }) => ({
+    ...(r as Recipe),
+    stats: byId.get(r.id) ?? null,
+    ingredientNames: (recipe_ingredients as { name: string }[]).map((i) => i.name),
+  }));
 }
 
 export async function getRecipe(id: string) {
