@@ -2388,6 +2388,357 @@ revoke all on function public.update_recipe_with_history(uuid, uuid, jsonb, json
 grant execute on function public.update_recipe_with_history(uuid, uuid, jsonb, jsonb, text, text, text) to authenticated, service_role;
 
 
+-- ===== 20261230000003_recipe_groups.sql =====
+-- Groups for the recipes (breakfast/lunch, dinner, side dish, dessert) and side dishes with a dinner.
+-- Only adds; nothing that exists is removed. A recipe can be in several groups.
+
+alter table public.recipes
+  add column if not exists meals text[] not null default '{middag}',
+  -- What a side dish is: a salad, potatoes, bread …
+  add column if not exists side_kinds text[] not null default '{}',
+  -- Which of those suit this dinner, best first. Null = not looked at yet; empty = nothing is missing.
+  add column if not exists goes_with text[];
+
+alter table public.recipes
+  drop constraint if exists recipes_meals_check,
+  add constraint recipes_meals_check check (cardinality(meals) > 0 and meals <@ array['frokost', 'middag', 'siderett', 'dessert']),
+  drop constraint if exists recipes_side_kinds_check,
+  add constraint recipes_side_kinds_check check (side_kinds <@ array['salat', 'råkost', 'grønnsaker', 'potet', 'ris', 'brød']),
+  drop constraint if exists recipes_goes_with_check,
+  add constraint recipes_goes_with_check check (goes_with <@ array['salat', 'råkost', 'grønnsaker', 'potet', 'ris', 'brød']);
+
+-- Side dishes and desserts with a dinner. They follow the dinner when it moves, and go when it is removed.
+-- The key is an id of its own on purpose: with both references as the key, the API would see a second way from
+-- dinners to recipes, and "the dinner's recipe" would no longer be clear.
+create table if not exists public.meal_plan_sides (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null default public.my_household_id() references public.households on delete cascade,
+  entry_id uuid not null references public.meal_plan_entries on delete cascade,
+  recipe_id uuid not null references public.recipes on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (entry_id, recipe_id)
+);
+create index if not exists meal_plan_sides_recipe_idx on public.meal_plan_sides (recipe_id);
+create index if not exists meal_plan_sides_household_idx on public.meal_plan_sides (household_id, created_at);
+alter table public.meal_plan_sides enable row level security;
+drop policy if exists "household" on public.meal_plan_sides;
+create policy "household" on public.meal_plan_sides for all to authenticated
+  using (household_id = public.my_household_id()) with check (household_id = public.my_household_id());
+revoke all on public.meal_plan_sides from anon;
+grant select, insert, update, delete on public.meal_plan_sides to authenticated;
+grant all on public.meal_plan_sides to service_role;
+
+-- The recipes there are today, sorted once. New ones are looked at when they are added.
+update public.recipes set meals = '{frokost}', goes_with = '{}'
+  where title in ('Hjemmelaget granola', 'Proteinrundstykker (Havrerundstykker med cottage cheese)');
+update public.recipes set meals = '{middag,frokost,dessert}' where title = 'Pannekaker';
+update public.recipes set meals = '{middag,frokost}' where title in ('Grønnsaksomelett i ovn', 'Shakshuka');
+update public.recipes r set goes_with = v.kinds::text[]
+from (values
+  ('Alt-i-ett panne med kjøttsaus og potetmos', '{salat,råkost}'),
+  ('Alt-i-ett pasta med kjøttboller', '{salat,brød}'),
+  ('Bakt torsk med persillesmør og potetmos', '{råkost,grønnsaker}'),
+  ('Bergensk fiskesuppe', '{brød}'),
+  ('Brennende kjærlighet', '{råkost,grønnsaker}'),
+  ('Chili sin carne', '{salat,brød}'),
+  ('Enchiladas med kjøttdeig', '{salat,ris}'),
+  ('Fiskegrateng', '{råkost,potet,grønnsaker}'),
+  ('Fiskekaker med råkost og poteter', '{grønnsaker}'),
+  ('Grønnsaksomelett i ovn', '{salat,potet}'),
+  ('Hjemmelaget pizza i langpanne', '{salat,råkost}'),
+  ('Kikertgryte med kokos og gurkemeie', '{ris,salat}'),
+  ('Kjernemelksmarinert helstekt kylling', '{potet,salat,grønnsaker}'),
+  ('Kjøttboller i tomatsaus', '{salat,brød}'),
+  ('Kjøttkaker i brun saus med ertestuing', '{råkost,grønnsaker}'),
+  ('Kremet kyllingsuppe med grønnsaker', '{brød,salat}'),
+  ('Kylling i kremet saus med soltørkede tomater', '{salat,brød,grønnsaker}'),
+  ('Kyllingwok med nudler', '{}'),
+  ('Laks i ovn med poteter og brokkoli', '{råkost,salat}'),
+  ('Laks med basilikum og kremet brokkolipasta', '{salat,brød}'),
+  ('Lapskaus', '{brød,råkost}'),
+  ('Lasagne', '{salat,brød}'),
+  ('Marcella Hazans tomatsaus med smør og løk', '{salat,brød,grønnsaker}'),
+  ('Mild butter chicken', '{grønnsaker,brød,salat}'),
+  ('Mild kyllinggryte med kokosmelk', '{salat,brød}'),
+  ('One pot-pasta med salsiccia og tortellini', '{salat,brød}'),
+  ('Ovnsbakt gnocchi med pølser og paprika', '{salat}'),
+  ('Ovnsbakt søtpotet med kikerter og feta', '{salat,brød}'),
+  ('Ovnsbakte kyllinglår med rotgrønnsaker', '{salat,råkost}'),
+  ('Pad thai med kylling', '{}'),
+  ('Pannekaker', '{}'),
+  ('Pasta med laks og spinat', '{salat,brød}'),
+  ('Pasta med torsk i rød pesto', '{salat,brød}'),
+  ('Pastapanne med kylling, bacon og spinat', '{salat,brød}'),
+  ('Rask kremet kokoscurry med laks', '{grønnsaker,salat}'),
+  ('Rask kremet kyllingpanne med parmesan og pasta', '{salat,brød}'),
+  ('Rask kylling stroganoff', '{salat,grønnsaker,ris}'),
+  ('Rask pasta med rød pesto og mozzarella', '{salat,brød}'),
+  ('Rask wok med svin og risnudler', '{}'),
+  ('Sesamkylling med ris og brokkolini', '{råkost}'),
+  ('Shakshuka', '{salat}'),
+  ('Smashburgere', '{potet,råkost}'),
+  ('Spaghetti bolognese med ekstra grønnsaker', '{salat,brød}'),
+  ('Svinefilet med sopp og fløtesaus', '{grønnsaker,salat}'),
+  ('Taco-fredag', '{ris}'),
+  ('Tandoorikylling i pita', '{potet}'),
+  ('Teriyakilaks med ris og brokkoli', '{råkost}'),
+  ('Thai rød karri med reker', '{}'),
+  ('Thaisuppe med torsk', '{}'),
+  ('Tomatsuppe med røde linser', '{salat}'),
+  ('Torsk i form med tomat og squash', '{salat,brød}'),
+  ('Tortelliniform med mozzarella', '{salat,brød}')
+) as v(title, kinds)
+where r.title = v.title and r.goes_with is null;
+
+-- Same function as before, plus the three new columns.
+create or replace function public.update_recipe_with_history(
+  p_recipe_id uuid,
+  p_household_id uuid,
+  p_changes jsonb,
+  p_ingredients jsonb,
+  p_note text,
+  p_author text,
+  p_source text
+) returns uuid
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_snapshot jsonb;
+  v_version uuid;
+begin
+  select to_jsonb(r) || jsonb_build_object(
+           'ingredients',
+           coalesce((select jsonb_agg(to_jsonb(i) order by i.position) from public.recipe_ingredients i where i.recipe_id = r.id), '[]'::jsonb)
+         )
+    into v_snapshot
+  from public.recipes r
+  where r.id = p_recipe_id and r.household_id = p_household_id
+  for update;
+  if v_snapshot is null then
+    raise exception 'recipe not found' using errcode = 'P0002';
+  end if;
+
+  insert into public.recipe_versions (recipe_id, household_id, snapshot, change_note, author, source)
+  values (p_recipe_id, p_household_id, v_snapshot, p_note, p_author, p_source)
+  returning id into v_version;
+
+  update public.recipes set
+    title             = case when p_changes ? 'title' then p_changes->>'title' else title end,
+    description       = case when p_changes ? 'description' then p_changes->>'description' else description end,
+    total_minutes     = case when p_changes ? 'total_minutes' then (p_changes->>'total_minutes')::int else total_minutes end,
+    active_minutes    = case when p_changes ? 'active_minutes' then (p_changes->>'active_minutes')::int else active_minutes end,
+    difficulty        = case when p_changes ? 'difficulty' then p_changes->>'difficulty' else difficulty end,
+    meals             = case when p_changes ? 'meals'
+                          then array(select jsonb_array_elements_text(coalesce(p_changes->'meals', '[]'::jsonb)))
+                          else meals end,
+    side_kinds        = case when p_changes ? 'side_kinds'
+                          then array(select jsonb_array_elements_text(coalesce(p_changes->'side_kinds', '[]'::jsonb)))
+                          else side_kinds end,
+    goes_with         = case when p_changes ? 'goes_with'
+                          then array(select jsonb_array_elements_text(coalesce(p_changes->'goes_with', '[]'::jsonb)))
+                          else goes_with end,
+    base_servings     = case when p_changes ? 'base_servings' then (p_changes->>'base_servings')::numeric else base_servings end,
+    servings_adults   = case when p_changes ? 'servings_adults' then (p_changes->>'servings_adults')::int else servings_adults end,
+    servings_children = case when p_changes ? 'servings_children' then (p_changes->>'servings_children')::int else servings_children end,
+    steps             = case when p_changes ? 'steps'
+                          then array(select jsonb_array_elements_text(coalesce(p_changes->'steps', '[]'::jsonb)))
+                          else steps end,
+    tags              = case when p_changes ? 'tags'
+                          then array(select jsonb_array_elements_text(coalesce(p_changes->'tags', '[]'::jsonb)))
+                          else tags end,
+    source_url        = case when p_changes ? 'source_url' then p_changes->>'source_url' else source_url end,
+    source_name       = case when p_changes ? 'source_name' then p_changes->>'source_name' else source_name end
+  where id = p_recipe_id;
+
+  if p_ingredients is not null and jsonb_typeof(p_ingredients) = 'array' then
+    delete from public.recipe_ingredients where recipe_id = p_recipe_id;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives)
+    select p_recipe_id,
+           p_household_id,
+           (x.ord - 1)::int,
+           x.v->>'name',
+           (x.v->>'quantity')::numeric,
+           x.v->>'unit',
+           coalesce(x.v->>'category', 'annet'),
+           coalesce((x.v->>'optional')::boolean, false),
+           x.v->>'note',
+           coalesce(x.v->'alternatives', '[]'::jsonb)
+    from jsonb_array_elements(p_ingredients) with ordinality as x(v, ord);
+  end if;
+
+  return v_version;
+end;
+$$;
+
+revoke all on function public.update_recipe_with_history(uuid, uuid, jsonb, jsonb, text, text, text) from public, anon;
+grant execute on function public.update_recipe_with_history(uuid, uuid, jsonb, jsonb, text, text, text) to authenticated, service_role;
+
+
+-- ===== 20261230000004_sides_more_recipes.sql =====
+-- Generated by scripts/generate-recipe-seed.mjs from supabase/seed/side-recipes.json.
+-- Simple side dishes to start with. Skips titles a household already has.
+do $$
+declare
+  h uuid;
+  r uuid;
+begin
+  for h in select id from public.households loop
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Grønn salat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Grønn salat', 'Sprø salat med agurk og en enkel sennepsdressing. Passer til det meste.', 10, 10, 'enkel', array['vegetar', 'rask']::text[], array['Skyll salaten, tørk den godt og riv den i biter. Skjær agurken i skiver.', 'Rør sammen olivenolje, sitronsaft og sennep. Smak til med salt og pepper.', 'Vend dressingen inn rett før servering.']::text[], '3. skift', array['siderett']::text[], array['salat']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Hjertesalat', 1, 'pk', 'frukt-gront', false, null, '[{"name":"Isbergsalat","quantity":0.5,"unit":"stk"}]'::jsonb),
+      (r, h, 1, 'Agurk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 4, 'Dijonsennep', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Grønn tomatsalat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Grønn tomatsalat', 'Tomat og agurk med ruccola, rødløk og god olivenolje.', 10, 10, 'enkel', array['vegetar', 'rask']::text[], array['Del tomatene i båter og agurken i biter. Skjær rødløken i tynne skiver.', 'Legg ruccolaen på et fat og fordel grønnsakene over.', 'Drypp over olivenolje og balsamico, og smak til med salt og pepper.']::text[], '3. skift', array['siderett']::text[], array['salat']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Tomat', 3, 'stk', 'frukt-gront', false, null, '[{"name":"Cherrytomater","quantity":250,"unit":"g"}]'::jsonb),
+      (r, h, 1, 'Agurk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Ruccola', 1, 'pose', 'frukt-gront', false, null, '[{"name":"Babyspinat","quantity":1,"unit":"pose"}]'::jsonb),
+      (r, h, 3, 'Rødløk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 4, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Balsamicoeddik', 1, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 7, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Gresk salat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Gresk salat', 'Tomat, agurk, oliven og fetaost.', 10, 10, 'enkel', array['vegetar', 'rask']::text[], array['Skjær tomat og agurk i grove biter, og rødløken i tynne skiver.', 'Bland med oliven, og del osten over.', 'Drypp over olivenolje og dryss på oregano.']::text[], '3. skift', array['siderett']::text[], array['salat']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Tomat', 3, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Agurk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Rødløk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Fetaost', 150, 'g', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 4, 'Oliven', 1, 'dl', 'torrvarer', true, null, '[]'::jsonb),
+      (r, h, 5, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Tørket oregano', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Agurksalat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Agurksalat', 'Klassisk syrlig agurksalat, god til fisk og kjøttkaker.', 15, 10, 'enkel', array['vegetar', 'rask', 'tradisjon']::text[], array['Skjær agurken i så tynne skiver du klarer, gjerne med ostehøvel.', 'Rør eddik, sukker, salt og 3 ss vann til sukkeret er løst opp.', 'Hell laken over agurken, vend inn persille og la det stå i minst 5 minutter.']::text[], '3. skift', array['siderett']::text[], array['råkost']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Agurk', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Eddik', 3, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 2, 'Sukker', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Salt', 0.5, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 4, 'Fersk persille', 0.5, 'potte', 'frukt-gront', true, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Råkost med gulrot og eple') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Råkost med gulrot og eple', 'Søt og frisk råkost som barn ofte liker.', 10, 10, 'enkel', array['vegetar', 'rask', 'barnevennlig', 'billig']::text[], array['Skrell gulrøttene. Riv gulrot og eple grovt.', 'Vend inn sitronsaft med en gang, så eplet ikke blir brunt.', 'Ha i rosiner hvis dere vil.']::text[], '3. skift', array['siderett']::text[], array['råkost']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Gulrot', 4, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Eple', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Rosiner', 0.5, 'dl', 'torrvarer', true, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Coleslaw') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Coleslaw', 'Kremet kålsalat til burger, kylling og alt fra grillen.', 15, 15, 'enkel', array['vegetar']::text[], array['Finsnitt kålen og riv gulrøttene grovt.', 'Rør sammen majones, yoghurt og sitronsaft. Smak til med salt og pepper.', 'Vend alt sammen. Den blir bedre av å stå litt i kjøleskapet.']::text[], '3. skift', array['siderett']::text[], array['råkost']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Hodekål', 300, 'g', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Gulrot', 2, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Majones', 3, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Gresk yoghurt', 1, 'dl', 'meieri', false, null, '[{"name":"Rømme","quantity":1,"unit":"dl"}]'::jsonb),
+      (r, h, 4, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 5, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Potetbåter i ovn') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Potetbåter i ovn', 'Sprø båter med skall, krydret med paprika.', 45, 10, 'enkel', array['vegetar', 'ovn', 'barnevennlig', 'billig']::text[], array['Sett ovnen på 220 grader. Vask potetene godt og del dem i båter med skallet på.', 'Vend båtene med olje, paprika, salt og pepper, og spre dem utover et stekebrett.', 'Stek i 30–35 minutter til de er gylne. Snu dem én gang underveis.']::text[], '3. skift', array['siderett']::text[], array['potet']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Poteter', 800, 'g', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Olje til steking', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 2, 'Paprikapulver', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 4, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Potetmos') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Potetmos', 'Hjemmelaget og kremet mos med smør og melk.', 30, 15, 'enkel', array['vegetar', 'barnevennlig', 'tradisjon', 'billig']::text[], array['Skrell potetene, del dem i like store biter og kok dem møre i lettsaltet vann, ca. 15 minutter.', 'Hell av vannet og la potetene dampe av seg.', 'Mos dem med smør og varm melk. Smak til med salt, pepper og muskat.']::text[], '3. skift', array['siderett']::text[], array['potet']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Poteter', 800, 'g', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Melk', 1.5, 'dl', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 2, 'Smør', 2, 'ss', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 3, 'Muskat', 1, 'klype', 'torrvarer', true, null, '[]'::jsonb),
+      (r, h, 4, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Kokt ris') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Kokt ris', 'Løs og luftig ris som trekker ferdig under lokk.', 25, 5, 'enkel', array['vegetar', 'barnevennlig', 'billig']::text[], array['Skyll risen i kaldt vann til vannet er nesten klart.', 'Kok opp risen med 4 dl vann og salt. Skru ned til laveste varme, legg på lokk og la den trekke i 12 minutter.', 'Ta kjelen av varmen og la den stå med lokk i 5 minutter. Løs opp risen med en gaffel.']::text[], '3. skift', array['siderett']::text[], array['ris']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Jasminris', 2.5, 'dl', 'torrvarer', false, null, '[{"name":"Basmatiris","quantity":2.5,"unit":"dl"}]'::jsonb),
+      (r, h, 1, 'Salt', 0.5, 'ts', 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Hvitløksbrød') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Hvitløksbrød', 'Baguett med hvitløkssmør, sprø i kantene. God til pasta og suppe.', 20, 8, 'enkel', array['vegetar', 'ovn', 'rask', 'barnevennlig']::text[], array['Sett ovnen på 200 grader. Rør mykt smør med finhakket hvitløk og persille.', 'Skjær dype snitt i baguetten uten å dele den helt, og smør hvitløkssmøret ned i snittene.', 'Stek midt i ovnen i 8–10 minutter til brødet er sprøtt.']::text[], '3. skift', array['siderett']::text[], array['brød']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Baguett', 1, 'stk', 'brod', false, null, '[]'::jsonb),
+      (r, h, 1, 'Smør', 50, 'g', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 2, 'Hvitløk', 2, 'fedd', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Fersk persille', 0.5, 'potte', 'frukt-gront', true, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Ovnsbakte rotgrønnsaker') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Ovnsbakte rotgrønnsaker', 'Gulrot, pastinakk og rødløk som blir søte i ovnen.', 40, 10, 'enkel', array['vegetar', 'ovn', 'sunn']::text[], array['Sett ovnen på 210 grader. Skrell grønnsakene og skjær dem i staver, og løken i båter.', 'Vend alt med olivenolje, timian, salt og pepper på et stekebrett.', 'Stek i 25–30 minutter til grønnsakene er møre og gylne.']::text[], '3. skift', array['siderett']::text[], array['grønnsaker']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Gulrot', 4, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Pastinakk', 2, 'stk', 'frukt-gront', false, null, '[{"name":"Kålrot","quantity":300,"unit":"g"}]'::jsonb),
+      (r, h, 2, 'Rødløk', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 4, 'Tørket timian', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Brokkoli med smør og sitron') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Brokkoli med smør og sitron', 'Dampet brokkoli som fortsatt har litt tyggemotstand.', 10, 5, 'enkel', array['vegetar', 'rask', 'sunn', 'barnevennlig']::text[], array['Del brokkolien i buketter. Skrell stilken og skjær den i biter.', 'Damp eller kok brokkolien i 3–4 minutter.', 'Hell av vannet, vend inn smør og litt sitronsaft, og dryss over salt.']::text[], '3. skift', array['siderett']::text[], array['grønnsaker']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Brokkoli', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Smør', 1, 'ss', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 2, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+  end loop;
+end $$;
+
+
 -- ===== HUSSTANDEN =====
 -- Run ONCE in the Supabase SQL editor, after the migrations.
 -- Replace the two e-mail addresses and names below with your own (lowercase e-mail).
@@ -2968,6 +3319,169 @@ begin
       (r, h, 4, 'Fersk persille', 1, 'potte', 'frukt-gront', false, null, '[]'::jsonb),
       (r, h, 5, 'Sitron', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
       (r, h, 6, 'Gulrot', 4, 'stk', 'frukt-gront', false, null, '[]'::jsonb);
+    end if;
+  end loop;
+end $$;
+
+
+-- ===== FLERE OPPSKRIFTER (20261230000004_sides_more_recipes.sql) =====
+-- Generated by scripts/generate-recipe-seed.mjs from supabase/seed/side-recipes.json.
+-- Simple side dishes to start with. Skips titles a household already has.
+do $$
+declare
+  h uuid;
+  r uuid;
+begin
+  for h in select id from public.households loop
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Grønn salat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Grønn salat', 'Sprø salat med agurk og en enkel sennepsdressing. Passer til det meste.', 10, 10, 'enkel', array['vegetar', 'rask']::text[], array['Skyll salaten, tørk den godt og riv den i biter. Skjær agurken i skiver.', 'Rør sammen olivenolje, sitronsaft og sennep. Smak til med salt og pepper.', 'Vend dressingen inn rett før servering.']::text[], '3. skift', array['siderett']::text[], array['salat']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Hjertesalat', 1, 'pk', 'frukt-gront', false, null, '[{"name":"Isbergsalat","quantity":0.5,"unit":"stk"}]'::jsonb),
+      (r, h, 1, 'Agurk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 4, 'Dijonsennep', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Grønn tomatsalat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Grønn tomatsalat', 'Tomat og agurk med ruccola, rødløk og god olivenolje.', 10, 10, 'enkel', array['vegetar', 'rask']::text[], array['Del tomatene i båter og agurken i biter. Skjær rødløken i tynne skiver.', 'Legg ruccolaen på et fat og fordel grønnsakene over.', 'Drypp over olivenolje og balsamico, og smak til med salt og pepper.']::text[], '3. skift', array['siderett']::text[], array['salat']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Tomat', 3, 'stk', 'frukt-gront', false, null, '[{"name":"Cherrytomater","quantity":250,"unit":"g"}]'::jsonb),
+      (r, h, 1, 'Agurk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Ruccola', 1, 'pose', 'frukt-gront', false, null, '[{"name":"Babyspinat","quantity":1,"unit":"pose"}]'::jsonb),
+      (r, h, 3, 'Rødløk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 4, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Balsamicoeddik', 1, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 7, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Gresk salat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Gresk salat', 'Tomat, agurk, oliven og fetaost.', 10, 10, 'enkel', array['vegetar', 'rask']::text[], array['Skjær tomat og agurk i grove biter, og rødløken i tynne skiver.', 'Bland med oliven, og del osten over.', 'Drypp over olivenolje og dryss på oregano.']::text[], '3. skift', array['siderett']::text[], array['salat']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Tomat', 3, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Agurk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Rødløk', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Fetaost', 150, 'g', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 4, 'Oliven', 1, 'dl', 'torrvarer', true, null, '[]'::jsonb),
+      (r, h, 5, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Tørket oregano', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Agurksalat') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Agurksalat', 'Klassisk syrlig agurksalat, god til fisk og kjøttkaker.', 15, 10, 'enkel', array['vegetar', 'rask', 'tradisjon']::text[], array['Skjær agurken i så tynne skiver du klarer, gjerne med ostehøvel.', 'Rør eddik, sukker, salt og 3 ss vann til sukkeret er løst opp.', 'Hell laken over agurken, vend inn persille og la det stå i minst 5 minutter.']::text[], '3. skift', array['siderett']::text[], array['råkost']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Agurk', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Eddik', 3, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 2, 'Sukker', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Salt', 0.5, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 4, 'Fersk persille', 0.5, 'potte', 'frukt-gront', true, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Råkost med gulrot og eple') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Råkost med gulrot og eple', 'Søt og frisk råkost som barn ofte liker.', 10, 10, 'enkel', array['vegetar', 'rask', 'barnevennlig', 'billig']::text[], array['Skrell gulrøttene. Riv gulrot og eple grovt.', 'Vend inn sitronsaft med en gang, så eplet ikke blir brunt.', 'Ha i rosiner hvis dere vil.']::text[], '3. skift', array['siderett']::text[], array['råkost']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Gulrot', 4, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Eple', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Rosiner', 0.5, 'dl', 'torrvarer', true, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Coleslaw') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Coleslaw', 'Kremet kålsalat til burger, kylling og alt fra grillen.', 15, 15, 'enkel', array['vegetar']::text[], array['Finsnitt kålen og riv gulrøttene grovt.', 'Rør sammen majones, yoghurt og sitronsaft. Smak til med salt og pepper.', 'Vend alt sammen. Den blir bedre av å stå litt i kjøleskapet.']::text[], '3. skift', array['siderett']::text[], array['råkost']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Hodekål', 300, 'g', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Gulrot', 2, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 2, 'Majones', 3, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Gresk yoghurt', 1, 'dl', 'meieri', false, null, '[{"name":"Rømme","quantity":1,"unit":"dl"}]'::jsonb),
+      (r, h, 4, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 5, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Potetbåter i ovn') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Potetbåter i ovn', 'Sprø båter med skall, krydret med paprika.', 45, 10, 'enkel', array['vegetar', 'ovn', 'barnevennlig', 'billig']::text[], array['Sett ovnen på 220 grader. Vask potetene godt og del dem i båter med skallet på.', 'Vend båtene med olje, paprika, salt og pepper, og spre dem utover et stekebrett.', 'Stek i 30–35 minutter til de er gylne. Snu dem én gang underveis.']::text[], '3. skift', array['siderett']::text[], array['potet']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Poteter', 800, 'g', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Olje til steking', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 2, 'Paprikapulver', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 3, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 4, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Potetmos') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Potetmos', 'Hjemmelaget og kremet mos med smør og melk.', 30, 15, 'enkel', array['vegetar', 'barnevennlig', 'tradisjon', 'billig']::text[], array['Skrell potetene, del dem i like store biter og kok dem møre i lettsaltet vann, ca. 15 minutter.', 'Hell av vannet og la potetene dampe av seg.', 'Mos dem med smør og varm melk. Smak til med salt, pepper og muskat.']::text[], '3. skift', array['siderett']::text[], array['potet']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Poteter', 800, 'g', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Melk', 1.5, 'dl', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 2, 'Smør', 2, 'ss', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 3, 'Muskat', 1, 'klype', 'torrvarer', true, null, '[]'::jsonb),
+      (r, h, 4, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Kokt ris') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Kokt ris', 'Løs og luftig ris som trekker ferdig under lokk.', 25, 5, 'enkel', array['vegetar', 'barnevennlig', 'billig']::text[], array['Skyll risen i kaldt vann til vannet er nesten klart.', 'Kok opp risen med 4 dl vann og salt. Skru ned til laveste varme, legg på lokk og la den trekke i 12 minutter.', 'Ta kjelen av varmen og la den stå med lokk i 5 minutter. Løs opp risen med en gaffel.']::text[], '3. skift', array['siderett']::text[], array['ris']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Jasminris', 2.5, 'dl', 'torrvarer', false, null, '[{"name":"Basmatiris","quantity":2.5,"unit":"dl"}]'::jsonb),
+      (r, h, 1, 'Salt', 0.5, 'ts', 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Hvitløksbrød') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Hvitløksbrød', 'Baguett med hvitløkssmør, sprø i kantene. God til pasta og suppe.', 20, 8, 'enkel', array['vegetar', 'ovn', 'rask', 'barnevennlig']::text[], array['Sett ovnen på 200 grader. Rør mykt smør med finhakket hvitløk og persille.', 'Skjær dype snitt i baguetten uten å dele den helt, og smør hvitløkssmøret ned i snittene.', 'Stek midt i ovnen i 8–10 minutter til brødet er sprøtt.']::text[], '3. skift', array['siderett']::text[], array['brød']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Baguett', 1, 'stk', 'brod', false, null, '[]'::jsonb),
+      (r, h, 1, 'Smør', 50, 'g', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 2, 'Hvitløk', 2, 'fedd', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Fersk persille', 0.5, 'potte', 'frukt-gront', true, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Ovnsbakte rotgrønnsaker') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Ovnsbakte rotgrønnsaker', 'Gulrot, pastinakk og rødløk som blir søte i ovnen.', 40, 10, 'enkel', array['vegetar', 'ovn', 'sunn']::text[], array['Sett ovnen på 210 grader. Skrell grønnsakene og skjær dem i staver, og løken i båter.', 'Vend alt med olivenolje, timian, salt og pepper på et stekebrett.', 'Stek i 25–30 minutter til grønnsakene er møre og gylne.']::text[], '3. skift', array['siderett']::text[], array['grønnsaker']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Gulrot', 4, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Pastinakk', 2, 'stk', 'frukt-gront', false, null, '[{"name":"Kålrot","quantity":300,"unit":"g"}]'::jsonb),
+      (r, h, 2, 'Rødløk', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Olivenolje', 2, 'ss', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 4, 'Tørket timian', 1, 'ts', 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 5, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb),
+      (r, h, 6, 'Pepper', null, null, 'torrvarer', false, null, '[]'::jsonb);
+    end if;
+
+    if not exists (select 1 from public.recipes where household_id = h and title = 'Brokkoli med smør og sitron') then
+    insert into public.recipes (household_id, title, description, total_minutes, active_minutes, difficulty, tags, steps, source_name, meals, side_kinds, goes_with)
+    values (h, 'Brokkoli med smør og sitron', 'Dampet brokkoli som fortsatt har litt tyggemotstand.', 10, 5, 'enkel', array['vegetar', 'rask', 'sunn', 'barnevennlig']::text[], array['Del brokkolien i buketter. Skrell stilken og skjær den i biter.', 'Damp eller kok brokkolien i 3–4 minutter.', 'Hell av vannet, vend inn smør og litt sitronsaft, og dryss over salt.']::text[], '3. skift', array['siderett']::text[], array['grønnsaker']::text[], '{}')
+    returning id into r;
+    insert into public.recipe_ingredients (recipe_id, household_id, position, name, quantity, unit, category, optional, note, alternatives) values
+      (r, h, 0, 'Brokkoli', 1, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 1, 'Smør', 1, 'ss', 'meieri', false, null, '[]'::jsonb),
+      (r, h, 2, 'Sitron', 0.5, 'stk', 'frukt-gront', false, null, '[]'::jsonb),
+      (r, h, 3, 'Salt', null, null, 'torrvarer', false, null, '[]'::jsonb);
     end if;
   end loop;
 end $$;

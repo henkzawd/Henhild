@@ -1,0 +1,122 @@
+[
+  { "title": "Grønn salat", "description": "Sprø salat med agurk og en enkel sennepsdressing. Passer til det meste.",
+    "total_minutes": 10, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "rask"], "side_kinds": ["salat"],
+    "ingredients": [
+      { "name": "Hjertesalat", "quantity": 1, "unit": "pk", "category": "frukt-gront", "alternatives": [{ "name": "Isbergsalat", "quantity": 0.5, "unit": "stk" }] },
+      { "name": "Agurk", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Olivenolje", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Sitron", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Dijonsennep", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" }, { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": ["Skyll salaten, tørk den godt og riv den i biter. Skjær agurken i skiver.", "Rør sammen olivenolje, sitronsaft og sennep. Smak til med salt og pepper.", "Vend dressingen inn rett før servering."] },
+  { "title": "Grønn tomatsalat", "description": "Tomat og agurk med ruccola, rødløk og god olivenolje.",
+    "total_minutes": 10, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "rask"], "side_kinds": ["salat"],
+    "ingredients": [
+      { "name": "Tomat", "quantity": 3, "unit": "stk", "category": "frukt-gront", "alternatives": [{ "name": "Cherrytomater", "quantity": 250, "unit": "g" }] },
+      { "name": "Agurk", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Ruccola", "quantity": 1, "unit": "pose", "category": "frukt-gront", "alternatives": [{ "name": "Babyspinat", "quantity": 1, "unit": "pose" }] },
+      { "name": "Rødløk", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Olivenolje", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Balsamicoeddik", "quantity": 1, "unit": "ss", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" }, { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": ["Del tomatene i båter og agurken i biter. Skjær rødløken i tynne skiver.", "Legg ruccolaen på et fat og fordel grønnsakene over.", "Drypp over olivenolje og balsamico, og smak til med salt og pepper."] },
+  { "title": "Gresk salat", "description": "Tomat, agurk, oliven og fetaost.",
+    "total_minutes": 10, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "rask"], "side_kinds": ["salat"],
+    "ingredients": [
+      { "name": "Tomat", "quantity": 3, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Agurk", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Rødløk", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Fetaost", "quantity": 150, "unit": "g", "category": "meieri" },
+      { "name": "Oliven", "quantity": 1, "unit": "dl", "category": "torrvarer", "optional": true },
+      { "name": "Olivenolje", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Tørket oregano", "quantity": 1, "unit": "ts", "category": "torrvarer" }
+    ],
+    "steps": ["Skjær tomat og agurk i grove biter, og rødløken i tynne skiver.", "Bland med oliven, og del osten over.", "Drypp over olivenolje og dryss på oregano."] },
+  { "title": "Agurksalat", "description": "Klassisk syrlig agurksalat, god til fisk og kjøttkaker.",
+    "total_minutes": 15, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "rask", "tradisjon"], "side_kinds": ["råkost"],
+    "ingredients": [
+      { "name": "Agurk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Eddik", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Sukker", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Salt", "quantity": 0.5, "unit": "ts", "category": "torrvarer" },
+      { "name": "Fersk persille", "quantity": 0.5, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": ["Skjær agurken i så tynne skiver du klarer, gjerne med ostehøvel.", "Rør eddik, sukker, salt og 3 ss vann til sukkeret er løst opp.", "Hell laken over agurken, vend inn persille og la det stå i minst 5 minutter."] },
+  { "title": "Råkost med gulrot og eple", "description": "Søt og frisk råkost som barn ofte liker.",
+    "total_minutes": 10, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "rask", "barnevennlig", "billig"], "side_kinds": ["råkost"],
+    "ingredients": [
+      { "name": "Gulrot", "quantity": 4, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Eple", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Sitron", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Rosiner", "quantity": 0.5, "unit": "dl", "category": "torrvarer", "optional": true }
+    ],
+    "steps": ["Skrell gulrøttene. Riv gulrot og eple grovt.", "Vend inn sitronsaft med en gang, så eplet ikke blir brunt.", "Ha i rosiner hvis dere vil."] },
+  { "title": "Coleslaw", "description": "Kremet kålsalat til burger, kylling og alt fra grillen.",
+    "total_minutes": 15, "active_minutes": 15, "difficulty": "enkel", "tags": ["vegetar"], "side_kinds": ["råkost"],
+    "ingredients": [
+      { "name": "Hodekål", "quantity": 300, "unit": "g", "category": "frukt-gront" },
+      { "name": "Gulrot", "quantity": 2, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Majones", "quantity": 3, "unit": "ss", "category": "torrvarer" },
+      { "name": "Gresk yoghurt", "quantity": 1, "unit": "dl", "category": "meieri", "alternatives": [{ "name": "Rømme", "quantity": 1, "unit": "dl" }] },
+      { "name": "Sitron", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Salt", "category": "torrvarer" }, { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": ["Finsnitt kålen og riv gulrøttene grovt.", "Rør sammen majones, yoghurt og sitronsaft. Smak til med salt og pepper.", "Vend alt sammen. Den blir bedre av å stå litt i kjøleskapet."] },
+  { "title": "Potetbåter i ovn", "description": "Sprø båter med skall, krydret med paprika.",
+    "total_minutes": 45, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "ovn", "barnevennlig", "billig"], "side_kinds": ["potet"],
+    "ingredients": [
+      { "name": "Poteter", "quantity": 800, "unit": "g", "category": "frukt-gront" },
+      { "name": "Olje til steking", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Paprikapulver", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" }, { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": ["Sett ovnen på 220 grader. Vask potetene godt og del dem i båter med skallet på.", "Vend båtene med olje, paprika, salt og pepper, og spre dem utover et stekebrett.", "Stek i 30–35 minutter til de er gylne. Snu dem én gang underveis."] },
+  { "title": "Potetmos", "description": "Hjemmelaget og kremet mos med smør og melk.",
+    "total_minutes": 30, "active_minutes": 15, "difficulty": "enkel", "tags": ["vegetar", "barnevennlig", "tradisjon", "billig"], "side_kinds": ["potet"],
+    "ingredients": [
+      { "name": "Poteter", "quantity": 800, "unit": "g", "category": "frukt-gront" },
+      { "name": "Melk", "quantity": 1.5, "unit": "dl", "category": "meieri" },
+      { "name": "Smør", "quantity": 2, "unit": "ss", "category": "meieri" },
+      { "name": "Muskat", "quantity": 1, "unit": "klype", "category": "torrvarer", "optional": true },
+      { "name": "Salt", "category": "torrvarer" }, { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": ["Skrell potetene, del dem i like store biter og kok dem møre i lettsaltet vann, ca. 15 minutter.", "Hell av vannet og la potetene dampe av seg.", "Mos dem med smør og varm melk. Smak til med salt, pepper og muskat."] },
+  { "title": "Kokt ris", "description": "Løs og luftig ris som trekker ferdig under lokk.",
+    "total_minutes": 25, "active_minutes": 5, "difficulty": "enkel", "tags": ["vegetar", "barnevennlig", "billig"], "side_kinds": ["ris"],
+    "ingredients": [
+      { "name": "Jasminris", "quantity": 2.5, "unit": "dl", "category": "torrvarer", "alternatives": [{ "name": "Basmatiris", "quantity": 2.5, "unit": "dl" }] },
+      { "name": "Salt", "quantity": 0.5, "unit": "ts", "category": "torrvarer" }
+    ],
+    "steps": ["Skyll risen i kaldt vann til vannet er nesten klart.", "Kok opp risen med 4 dl vann og salt. Skru ned til laveste varme, legg på lokk og la den trekke i 12 minutter.", "Ta kjelen av varmen og la den stå med lokk i 5 minutter. Løs opp risen med en gaffel."] },
+  { "title": "Hvitløksbrød", "description": "Baguett med hvitløkssmør, sprø i kantene. God til pasta og suppe.",
+    "total_minutes": 20, "active_minutes": 8, "difficulty": "enkel", "tags": ["vegetar", "ovn", "rask", "barnevennlig"], "side_kinds": ["brød"],
+    "ingredients": [
+      { "name": "Baguett", "quantity": 1, "unit": "stk", "category": "brod" },
+      { "name": "Smør", "quantity": 50, "unit": "g", "category": "meieri" },
+      { "name": "Hvitløk", "quantity": 2, "unit": "fedd", "category": "frukt-gront" },
+      { "name": "Fersk persille", "quantity": 0.5, "unit": "potte", "category": "frukt-gront", "optional": true }
+    ],
+    "steps": ["Sett ovnen på 200 grader. Rør mykt smør med finhakket hvitløk og persille.", "Skjær dype snitt i baguetten uten å dele den helt, og smør hvitløkssmøret ned i snittene.", "Stek midt i ovnen i 8–10 minutter til brødet er sprøtt."] },
+  { "title": "Ovnsbakte rotgrønnsaker", "description": "Gulrot, pastinakk og rødløk som blir søte i ovnen.",
+    "total_minutes": 40, "active_minutes": 10, "difficulty": "enkel", "tags": ["vegetar", "ovn", "sunn"], "side_kinds": ["grønnsaker"],
+    "ingredients": [
+      { "name": "Gulrot", "quantity": 4, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Pastinakk", "quantity": 2, "unit": "stk", "category": "frukt-gront", "alternatives": [{ "name": "Kålrot", "quantity": 300, "unit": "g" }] },
+      { "name": "Rødløk", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Olivenolje", "quantity": 2, "unit": "ss", "category": "torrvarer" },
+      { "name": "Tørket timian", "quantity": 1, "unit": "ts", "category": "torrvarer" },
+      { "name": "Salt", "category": "torrvarer" }, { "name": "Pepper", "category": "torrvarer" }
+    ],
+    "steps": ["Sett ovnen på 210 grader. Skrell grønnsakene og skjær dem i staver, og løken i båter.", "Vend alt med olivenolje, timian, salt og pepper på et stekebrett.", "Stek i 25–30 minutter til grønnsakene er møre og gylne."] },
+  { "title": "Brokkoli med smør og sitron", "description": "Dampet brokkoli som fortsatt har litt tyggemotstand.",
+    "total_minutes": 10, "active_minutes": 5, "difficulty": "enkel", "tags": ["vegetar", "rask", "sunn", "barnevennlig"], "side_kinds": ["grønnsaker"],
+    "ingredients": [
+      { "name": "Brokkoli", "quantity": 1, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Smør", "quantity": 1, "unit": "ss", "category": "meieri" },
+      { "name": "Sitron", "quantity": 0.5, "unit": "stk", "category": "frukt-gront" },
+      { "name": "Salt", "category": "torrvarer" }
+    ],
+    "steps": ["Del brokkolien i buketter. Skrell stilken og skjær den i biter.", "Damp eller kok brokkolien i 3–4 minutter.", "Hell av vannet, vend inn smør og litt sitronsaft, og dryss over salt."] }
+]
