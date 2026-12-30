@@ -67,6 +67,12 @@ describe("Endre oppskrift", () => {
     expect(e.changes).toEqual({ base_servings: 4, servings_adults: 4, servings_children: 0, steps: ["Stek.", "Kok."] });
   });
 
+  it("changes groups and what goes with it, and keeps the order they were chosen in", () => {
+    const e = saved(edit((f) => { f.meals = ["dessert", "middag"]; f.goesWith = ["salat", "brød"]; }));
+    expect(e.changes).toEqual({ meals: ["middag", "dessert"], goes_with: ["salat", "brød"] });
+    expect(edit((f) => { f.meals = []; })).toEqual({ error: "Velg minst én gruppe, for eksempel middag." });
+  });
+
   it("explains what is wrong in plain words", () => {
     expect(edit((f) => { f.title = " "; })).toEqual({ error: "Oppskriften trenger et navn." });
     expect(edit((f) => { f.activeMinutes = "50"; })).toEqual({ error: "Aktiv tid kan ikke være lengre enn total tid." });

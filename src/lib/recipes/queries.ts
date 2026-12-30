@@ -43,13 +43,13 @@ export async function plannedDinner(recipeId: string, date: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("meal_plan_entries")
-    .select("id, date, adults, children, extra_portions, extra_use, plan:meal_plans(status)")
+    .select("id, date, adults, children, extra_portions, extra_use, plan:meal_plans(status), sides:meal_plan_sides(recipe:recipes(id, title))")
     .eq("recipe_id", recipeId)
     .eq("date", date)
     .limit(1)
     .maybeSingle();
   if (!data) return null;
-  const e = data as unknown as { id: string; date: string; adults: number; children: number; extra_portions: number; extra_use: ExtraUse | null; plan: { status: string } | null };
+  const e = data as unknown as { id: string; date: string; adults: number; children: number; extra_portions: number; extra_use: ExtraUse | null; plan: { status: string } | null; sides: { recipe: { id: string; title: string } }[] };
   return {
     id: e.id,
     date: e.date,
@@ -57,6 +57,7 @@ export async function plannedDinner(recipeId: string, date: string) {
     children: e.children,
     extraUse: Number(e.extra_portions) > 0 ? e.extra_use : null,
     ordered: e.plan?.status === "shopped",
+    sides: e.sides.map((s) => s.recipe),
   };
 }
 export type PlannedDinner = NonNullable<Awaited<ReturnType<typeof plannedDinner>>>;

@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Heart, Minus, Plus, Repeat, Sparkles, Trash2 } from "lucide-react";
+import { Heart, Minus, Plus, Repeat, Salad, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSafeTransition } from "@/components/safe-transition";
 import { formatDay } from "@/lib/dates";
 import { SIMPLE_DINNERS, type ExtraUse } from "@/lib/menu/leftovers";
 import type { SaveAs } from "@/lib/recipes/dish-change";
 import { cn } from "@/lib/utils";
+import { Sides } from "./sides";
 import {
   dinnerAlternatives,
   previewDishChange,
@@ -43,21 +44,26 @@ type Props = {
   ai: boolean;
   /** Open on «Bytt» straight away; otherwise just the three buttons. */
   startOpen?: boolean;
+  /** The tab to open on. */
+  tab?: Tab;
+  /** A recipe is put on the day; what stands beside it can be chosen next. */
+  onChosen?: (message: string | null) => void;
   onDone: OnDone;
 };
 
 const TABS = [
   ["bytt", "Bytt", Repeat],
-  ["endre", "Gjør endringer", Sparkles],
+  ["tilbehor", "Tilbehør", Salad],
+  ["endre", "Endre", Sparkles],
   ["fjern", "Fjern", Trash2],
 ] as const;
-type Tab = (typeof TABS)[number][0];
+export type Tab = (typeof TABS)[number][0];
 
 const weekday = (date: string) => formatDay(date, { weekday: "long" }).toLowerCase();
 
 /** Everything that can be done with one dinner, without touching the rest of the week. */
-export function DinnerPanel({ date, entry, ordered, ai, startOpen = false, onDone }: Props) {
-  const [tab, setTab] = useState<Tab | null>(startOpen ? "bytt" : null);
+export function DinnerPanel({ date, entry, ordered, ai, startOpen = false, tab: first = "bytt", onChosen, onDone }: Props) {
+  const [tab, setTab] = useState<Tab | null>(startOpen ? first : null);
   const [busy, start] = useSafeTransition();
   const [addMissing, setAddMissing] = useState(true);
 
@@ -68,6 +74,17 @@ export function DinnerPanel({ date, entry, ordered, ai, startOpen = false, onDon
       if (done && !startOpen) setTab(null);
       onDone(res.message || null, done, res.recipeId);
     });
+  /** Another dish: like at the counter, the question of something beside it comes right after. */
+  const choose = (choice: { recipeId: string } | { title: string }) => {
+    const fn = () => setDinner(date, choice, ordered ? addMissing : undefined);
+    if (!("recipeId" in choice) || !onChosen) return act(fn, true);
+    start(async () => {
+      const res = await fn();
+      if (!res.ok) return onDone(res.error, false);
+      if (startOpen) setTab("tilbehor");
+      onChosen(res.message || null);
+    });
+  };
   const missing = ordered && (
     <label className="flex items-start gap-3 rounded-md border border-border bg-surface p-3">
       <input type="checkbox" checked={addMissing} onChange={(e) => setAddMissing(e.target.checked)} className="mt-0.5 size-5 accent-primary" />
@@ -78,7 +95,7 @@ export function DinnerPanel({ date, entry, ordered, ai, startOpen = false, onDon
   return (
     <div className="space-y-4 text-sm" aria-busy={busy}>
       {entry && (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-2">
           {TABS.map(([key, label, Icon]) => (
             <button
               key={key}
@@ -100,7 +117,20 @@ export function DinnerPanel({ date, entry, ordered, ai, startOpen = false, onDon
       {(tab === "bytt" || (!entry && startOpen)) && (
         <>
           {missing}
-          <Swap date={date} ordered={ordered} hasDinner={!!entry} busy={busy} onPick={(choice) => act(() => setDinner(date, choice, ordered ? addMissing : undefined), true)} />
+          <Swap date={date} ordered={ordered} hasDinner={!!entry} busy={busy} onPick={choose} />
+        </>
+      )}
+
+      {tab === "tilbehor" && entry && (
+        <>
+          <p className="font-medium">Noe ved siden av {entry.title}?</p>
+          {missing}
+          <Sides key={entry.id + entry.title} entryId={entry.id} addMissing={ordered ? addMissing : undefined} />
+          {startOpen && (
+            <Button size="sm" className="w-full" onClick={() => onDone(null, true)}>
+              Ferdig
+            </Button>
+          )}
         </>
       )}
 

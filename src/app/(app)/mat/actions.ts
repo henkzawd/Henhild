@@ -20,8 +20,11 @@ import { againstDiet } from "@/lib/ai/diet";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { EXTRA_USES, isBatchFriendly, itemsForSimple } from "@/lib/menu/leftovers";
 import { dinnerSuggestions, entryById, followMenu, moveDinner, removeEntry, replaceEntry, setBatch, switchVersion } from "@/lib/menu/server";
+import { MAX_SIDES, sideChoices, type SideChoices } from "@/lib/menu/sides";
 import { groceries } from "@/lib/menu/rank";
+import { classifyRecipe } from "@/lib/ai/classify";
 import { proposeDishChange } from "@/lib/ai/dish";
+import { isExtra, MEALS } from "@/lib/recipes/meals";
 import { loadRecipe } from "@/lib/mcp/recipe-tools";
 import { planRecipeEdit } from "@/lib/mcp/recipe-edit";
 import { ToolError } from "@/lib/mcp/common";
@@ -31,7 +34,7 @@ import { ODA_FAVORITE_TAG } from "@/lib/recipes/types";
 import { formToEdit, RecipeFormSchema, type RecipeForm } from "@/lib/recipes/edit-form";
 import { restoreRecipeVersion, saveRecipeChange } from "@/lib/recipes/versions";
 
-export type ActionResult = { ok: true; message?: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; message?: string; entryId?: string } | { ok: false; error: string };
 
 async function logActivity(action: string, entity: string, entityId: string, details: object = {}) {
   const profile = await requireProfile();
@@ -202,7 +205,44 @@ async function afterMenuChange(
     tail = "Uka er alt bestilt, så legg det som mangler på handlelisten selv.";
   }
   revalidatePath("/", "layout");
-  return { ok: true, message: [message, ...notes, tail].filter(Boolean).join(" ") };
+  return { ok: true, message: [message, ...notes, tail].filter(Boolean).join(" "), entryId: dinner.entryId };
+}
+
+/** What can stand beside a dinner: side dishes that suit it first, the rest, and desserts. */
+export async function dinnerSides(entryId: string): Promise<SideChoices | null> {
+  const profile = await requireProfile();
+  return sideChoices({ admin: createAdminClient(), householdId: profile.household_id, userId: profile.id }, entryId);
+}
+
+/** Puts a side dish or dessert beside a dinner, or takes it away. The rest of the dinner stays as it is. */
+export async function setSide(entryId: string, recipeId: string, on: boolean, addMissing?: boolean): Promise<(ActionResult & { ok: true; choices: SideChoices | null }) | { ok: false; error: string }> {
+  const profile = await requireProfile();
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id, userId: profile.id };
+  const [entry, { data: recipe }, { count }] = await Promise.all([
+    entryById(ctx, entryId),
+    ctx.admin.from("recipes").select("title, meals").eq("id", recipeId).eq("household_id", ctx.householdId).maybeSingle(),
+    ctx.admin.from("meal_plan_sides").select("id", { count: "exact", head: true }).eq("entry_id", entryId).eq("household_id", ctx.householdId),
+  ]);
+  if (!entry) return { ok: false, error: "Fant ikke middagen." };
+  if (!recipe || (on && !isExtra(recipe))) return { ok: false, error: "Fant ikke siderettene." };
+  if (on && (count ?? 0) >= MAX_SIDES) return { ok: false, error: `Det er plass til ${MAX_SIDES} ved siden av en middag. Ta bort noe først.` };
+  const { error } = on
+    ? await ctx.admin.from("meal_plan_sides").upsert({ household_id: ctx.householdId, entry_id: entryId, recipe_id: recipeId }, { onConflict: "entry_id,recipe_id", ignoreDuplicates: true })
+    : await ctx.admin.from("meal_plan_sides").delete().eq("entry_id", entryId).eq("recipe_id", recipeId).eq("household_id", ctx.householdId);
+  if (error) return { ok: false, error: "Kunne ikke lagre. Prøv igjen." };
+  const done = await afterMenuChange(ctx, entry.plan_id, on ? `${recipe.title} er lagt til.` : `${recipe.title} er tatt bort.`, [], { entryId, addMissing: on ? addMissing : false });
+  return { ...done, choices: await sideChoices(ctx, entryId).catch(() => null) };
+}
+
+/** «Planlegg» on a side dish or dessert: beside the dinner that is planned that day. */
+export async function addSideToDay(recipeId: string, date: string): Promise<ActionResult> {
+  await requireProfile();
+  const supabase = await createClient();
+  const { data } = await supabase.from("meal_plan_entries").select("id, title, recipe:recipes(title)").eq("date", date).maybeSingle();
+  const dinner = data as unknown as { id: string; title: string | null; recipe: { title: string } | null } | null;
+  if (!dinner) return { ok: false, error: "Det er ingen middag den dagen ennå. Velg middag først." };
+  const res = await setSide(dinner.id, recipeId, true);
+  return res.ok ? { ok: true, message: `Satt opp sammen med ${dinner.recipe?.title ?? dinner.title ?? "middagen"}. ${res.message ?? ""}`.trim() } : res;
 }
 
 export type Alternative = {
@@ -269,12 +309,15 @@ export async function setDinner(date: string, choice: { recipeId: string } | { t
   return afterMenuChange(ctx, plan.id as string, `${title} er satt opp.`, notes, { entryId, addMissing: itemsForSimple(title).length ? addMissing : false });
 }
 
+/** What goes with the dish follows along quietly; it isn't a change to show or to count. */
+const dishOnly = (change: DishChange) => ({ ...change, passer_med: undefined });
+
 /** What checks a changed recipe and works out what is different. Throws ToolError when it doesn't hold together. */
 async function plannedChange(ctx: MenuCtx & { userId: string }, entryId: string, change: DishChange) {
   const entry = await entryById(ctx, entryId);
   const found = entry?.recipe_id ? await loadRecipe(ctx, entry.recipe_id) : null;
   if (!entry || !found) return null;
-  const edit = planRecipeEdit(change, found.recipe, found.ingredients);
+  const edit = planRecipeEdit(dishOnly(change), found.recipe, found.ingredients);
   return { entry, ...found, edit };
 }
 
@@ -294,7 +337,7 @@ export async function previewDishChange(entryId: string, wish: string): Promise<
     const others = (plan?.entries ?? []).filter((e) => e.id !== entryId);
     const alsoBuying = [...groceries(others.flatMap((e) => [...e.ingredients.filter((i) => !i.optional).map((i) => i.name), ...(e.items ?? []).map((l) => parseIngredientLine(l).name)])).values()];
     const change = await proposeDishChange(ctx.admin, ctx, dish, text, { alsoBuying, diet });
-    const edit = planRecipeEdit(change, dish.recipe, dish.ingredients);
+    const edit = planRecipeEdit(dishOnly(change), dish.recipe, dish.ingredients);
     if (!edit.changed.length) return { ok: false, error: "Claude fant ikke noe å endre. Prøv å skrive det litt mer konkret." };
     const factor = scaleFactor(Number(dish.recipe.base_servings), entry.adults, entry.children);
     return {
@@ -337,6 +380,7 @@ export async function saveDishChange(entryId: string, input: DishChange, saveAs:
   const { recipe, ingredients, edit } = plan;
   const tags = [...new Set(change.merkelapper.map((t) => t.trim().toLowerCase()).filter(Boolean))].slice(0, 20);
   const withoutOda = tags.filter((t) => t !== ODA_FAVORITE_TAG);
+  const goesWith = [...new Set(change.passer_med)].slice(0, 3);
 
   let version: { id: string; title: string };
   let message: string;
@@ -345,7 +389,7 @@ export async function saveDishChange(entryId: string, input: DishChange, saveAs:
     const saved = await saveRecipeChange(ctx.admin, {
       recipeId: recipe.id,
       householdId: ctx.householdId,
-      changes: { ...edit.changes, tags: recipe.tags.includes(ODA_FAVORITE_TAG) ? [...withoutOda, ODA_FAVORITE_TAG] : withoutOda },
+      changes: { ...edit.changes, tags: recipe.tags.includes(ODA_FAVORITE_TAG) ? [...withoutOda, ODA_FAVORITE_TAG] : withoutOda, goes_with: goesWith },
       ingredients: edit.ingredients,
       note: edit.note,
       author: "Claude",
@@ -370,6 +414,9 @@ export async function saveDishChange(entryId: string, input: DishChange, saveAs:
         servings_adults: recipe.servings_adults,
         servings_children: recipe.servings_children,
         tags: withoutOda,
+        meals: recipe.meals ?? ["middag"],
+        side_kinds: recipe.side_kinds ?? [],
+        goes_with: goesWith,
         steps: (edit.changes.steps as string[] | undefined) ?? recipe.steps,
         source_url: recipe.source_url,
         source_name: recipe.source_name,
@@ -503,6 +550,7 @@ async function insertRecipe(data: {
   total_minutes?: number | null;
   active_minutes?: number | null;
   difficulty?: string | null;
+  meals?: string[];
   steps: string[];
   ingredients: { name: string; quantity: number | null; unit: string | null; category: string }[];
 }) {
@@ -533,7 +581,7 @@ export async function importRecipeFromUrl(_prev: ActionResult | null, form: Form
 }
 
 export async function createRecipeManually(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  await requireProfile();
+  const profile = await requireProfile();
   const title = String(form.get("title") ?? "").trim();
   if (!title) return { ok: false, error: "Oppskriften trenger et navn." };
   const ingredients = String(form.get("ingredients") ?? "")
@@ -551,7 +599,9 @@ export async function createRecipeManually(_prev: ActionResult | null, form: For
   const minutes = Number(form.get("total_minutes"));
   const active = Number(form.get("active_minutes"));
   const difficulty = String(form.get("difficulty") ?? "");
+  const meals = MEALS.filter((m) => form.getAll("meals").includes(m));
   const id = await insertRecipe({
+    ...(meals.length ? { meals } : {}),
     title,
     description: String(form.get("description") ?? "").trim() || null,
     total_minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
@@ -561,6 +611,8 @@ export async function createRecipeManually(_prev: ActionResult | null, form: For
     ingredients,
   });
   if (!id) return { ok: false, error: "Kunne ikke lagre oppskriften." };
+  await classifyRecipe(createAdminClient(), { householdId: profile.household_id, userId: profile.id }, id, meals.length ? meals : undefined);
+  revalidatePath("/mat", "layout");
   redirect(`/mat/oppskrifter/${id}`);
 }
 

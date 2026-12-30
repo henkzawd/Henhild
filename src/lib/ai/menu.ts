@@ -37,7 +37,7 @@ export async function proposeMenu(
 ) {
   const { client, record } = await aiSession(admin, { ...ctx, feature: "menu" });
   const toolCtx = { admin, householdId: ctx.householdId, userId: ctx.userId };
-  const recipes = await TOOLS.find((t) => t.name === "hent_oppskrifter")!.run(toolCtx, {});
+  const recipes = await TOOLS.find((t) => t.name === "hent_oppskrifter")!.run(toolCtx, { gruppe: "middag" });
   const { data: recent } = await admin
     .from("meal_plan_entries")
     .select("date, title, recipe:recipes(title)")

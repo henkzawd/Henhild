@@ -4,6 +4,7 @@ import { addDays, formatDay, mondayOf } from "@/lib/dates";
 import { followMenu, moveDinner, planFor, removeEntry, replaceEntry } from "@/lib/menu/server";
 import { itemsForSimple } from "@/lib/menu/leftovers";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
+import { isDinner } from "@/lib/recipes/meals";
 import { parseWhen } from "@/lib/mcp/common";
 import { describeDue } from "@/lib/tasks/group";
 import { allRows } from "@/lib/supabase/all-rows";
@@ -35,7 +36,7 @@ export async function changeContext(ctx: Ctx, today: string, { quickly = false }
       .gte("date", [mondayOf(today), addDays(today, -1)].sort()[0])
       .lte("date", addDays(today, 20))
       .order("date"),
-    admin.from("recipes").select("id, title, tags, total_minutes").eq("household_id", householdId).eq("archived", false).limit(300),
+    admin.from("recipes").select("id, title, tags, total_minutes, meals").eq("household_id", householdId).eq("archived", false).limit(300),
     householdEvents(admin, householdId, today, addDays(today, 20), { quickly }).catch(() => [] as HouseholdEvent[]),
   ]);
   type EntryRow = {
@@ -67,7 +68,7 @@ export async function changeContext(ctx: Ctx, today: string, { quickly = false }
       (t) => !t.is_private || t.created_by === userId,
     ),
     dinners,
-    recipes: (recipes.data ?? []) as { id: string; title: string; tags: string[]; total_minutes: number | null }[],
+    recipes: (recipes.data ?? []) as { id: string; title: string; tags: string[]; total_minutes: number | null; meals: string[] }[],
     events,
   };
 }
@@ -81,7 +82,7 @@ export function describeContext(c: ChangeContext, today: string) {
     `Åpne oppgaver (id: tittel, når): ${c.tasks.map((t) => `${t.id}: ${t.title}${t.due_at ? `, ${describeDue(t.snoozed_until ?? t.due_at, today)}` : ""}`).join("; ") || "ingen"}`,
     `Middager i planen: ${c.dinners.map((d) => `${day(d.date)}: ${d.title}${d.adults !== 2 || d.children !== 1 ? ` (${d.adults} voksne, ${d.children} barn)` : ""}`).join("; ") || "ingen"}`,
     `Kalenderen: ${c.events.map((e) => `${day(e.startDate)}${e.time ? ` ${e.time}` : " hele dagen"}: «${e.title}»${e.owner ? ` (${e.owner})` : ""}`).join("; ") || "ingenting"}`,
-    `Oppskrifter (id: tittel): ${c.recipes.map((r) => `${r.id}: ${r.title}${r.total_minutes ? ` (${r.total_minutes} min)` : ""}`).join("; ") || "ingen"}`,
+    `Oppskrifter (id: tittel): ${c.recipes.map((r) => `${r.id}: ${r.title}${r.total_minutes ? ` (${r.total_minutes} min)` : ""}${isDinner(r) ? "" : ` [${r.meals.join(", ")}, ikke middag]`}`).join("; ") || "ingen"}`,
   ].join("\n");
 }
 

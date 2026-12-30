@@ -4,6 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { recipeOut, type IngredientRow, type RecipeRow } from "@/lib/mcp/recipe-edit";
 import { DishChangeSchema, type DishChange } from "@/lib/recipes/dish-change";
+import { SIDE_RULES } from "./classify";
 import { AI_MODEL_LIGHT } from "./config";
 import { AiUnavailable, aiSession } from "./run";
 
@@ -30,6 +31,7 @@ export async function proposeDishChange(
 - Må noe nytt inn, velg helst blant varene de likevel kjøper denne uka, når det passer i retten. Skriv da varen med samme navn som der.
 - Gi retten nytt navn når det er blitt en annen rett (Chili sin carne → Chili con carne). Ellers behold navnet.
 - Rett merkelappene, særlig hva slags mat det er: vegetar, kylling, kjøttdeig, fisk, skalldyr, svin, lam.
+- passer_med: ${SIDE_RULES}
 - Følg kostholdet når det er oppgitt, med mindre de ber om noe annet nå.
 - Ber de om noe som ikke er en endring av retten, som en helt annen middag eller et spørsmål, sett oppskrift til null og svar kort. Skal de ha en annen middag, vis til «Bytt».`,
     messages: [

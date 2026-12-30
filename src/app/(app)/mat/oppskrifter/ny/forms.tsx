@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MEAL_LABELS, MEALS, type Meal } from "@/lib/recipes/meals";
+import { GroupChips } from "../group-chips";
 import { createRecipeManually, importRecipeFromUrl } from "../../actions";
 
 const field = "w-full rounded-md border border-border bg-surface px-4 py-3 text-base placeholder:text-muted-foreground focus:border-accent focus:outline-none";
@@ -11,6 +13,8 @@ const field = "w-full rounded-md border border-border bg-surface px-4 py-3 text-
 export function NewRecipeForms() {
   const [importState, importAction, importing] = useActionState(importRecipeFromUrl, null);
   const [manualState, manualAction, saving] = useActionState(createRecipeManually, null);
+
+  const [meals, setMeals] = useState<Meal[]>([]);
 
   return (
     <div className="space-y-10 px-5 pb-10">
@@ -46,6 +50,10 @@ export function NewRecipeForms() {
             <option value="middels">Middels</option>
             <option value="krevende">Krevende</option>
           </select>
+          <GroupChips legend="Spises som (valgfritt)" hint="Velger du ingen, sorteres den automatisk. Kan endres senere." options={MEALS} labels={MEAL_LABELS} value={meals} onChange={setMeals} />
+          {meals.map((m) => (
+            <input key={m} type="hidden" name="meals" value={m} />
+          ))}
           <textarea name="ingredients" rows={6} className={field} placeholder={"400 g kjøttdeig\n1 boks hakkede tomater\n2 fedd hvitløk"} />
           <textarea name="steps" rows={5} className={field} placeholder={"Brun kjøttdeigen.\nTilsett tomatene og la det koke i 20 minutter."} />
           <Button type="submit" variant="outline" className="w-full" disabled={saving}>

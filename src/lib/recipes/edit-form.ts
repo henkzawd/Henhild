@@ -1,6 +1,7 @@
 import { ToolError } from "@/lib/mcp/common";
 import { planRecipeEdit, servingsOf, type IngredientRow, type RecipeEdit, type RecipeRow } from "@/lib/mcp/recipe-edit";
 import { z } from "zod";
+import { MEALS, SIDE_KINDS } from "./meals";
 import { parseNumber } from "./parse-ingredient";
 
 /** «Endre oppskrift»: the recipe as text fields, and back to the change that is saved. */
@@ -11,6 +12,9 @@ export const RecipeFormSchema = z.object({
   totalMinutes: text(10),
   activeMinutes: text(10),
   difficulty: z.enum(["", "enkel", "middels", "krevende"]),
+  meals: z.array(z.enum(MEALS)),
+  sideKinds: z.array(z.enum(SIDE_KINDS)),
+  goesWith: z.array(z.enum(SIDE_KINDS)),
   adults: text(10),
   children: text(10),
   ingredients: z.array(z.object({ amount: text(20), unit: text(40), name: text(200), note: text(500), optional: z.boolean() })).max(80),
@@ -31,6 +35,9 @@ export function recipeToForm(recipe: RecipeRow, ingredients: IngredientRow[]): R
     totalMinutes: recipe.total_minutes?.toString() ?? "",
     activeMinutes: recipe.active_minutes?.toString() ?? "",
     difficulty: (recipe.difficulty ?? "") as RecipeForm["difficulty"],
+    meals: (recipe.meals ?? ["middag"]) as RecipeForm["meals"],
+    sideKinds: (recipe.side_kinds ?? []) as RecipeForm["sideKinds"],
+    goesWith: (recipe.goes_with ?? []) as RecipeForm["goesWith"],
     adults: String(servings.voksne),
     children: String(servings.barn),
     ingredients: ingredients.map((i) => ({ amount: amountText(i.quantity), unit: i.unit ?? "", name: i.name, note: i.note ?? "", optional: i.optional })),
@@ -68,6 +75,12 @@ export function formToEdit(form: RecipeForm, recipe: RecipeRow, current: Ingredi
   const active = "aktiv_min" in args ? (args.aktiv_min as number | null) : recipe.active_minutes;
   if (total !== null && active !== null && active > total) return { error: "Aktiv tid kan ikke være lengre enn total tid." };
   if (form.difficulty !== before.difficulty) args.vanskelighet = form.difficulty || null;
+
+  const chosen = [...form.meals].sort().join();
+  if (!chosen) return { error: "Velg minst én gruppe, for eksempel middag." };
+  if (chosen !== [...before.meals].sort().join()) args.grupper = MEALS.filter((m) => form.meals.includes(m));
+  if (form.sideKinds.join() !== before.sideKinds.join()) args.tilbehor_type = form.sideKinds;
+  if (form.goesWith.join() !== before.goesWith.join()) args.passer_med = form.goesWith;
 
   if (form.adults.trim() !== before.adults || form.children.trim() !== before.children) {
     const adults = whole(form.adults);

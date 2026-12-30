@@ -33,6 +33,10 @@ export type Recipe = {
   /** Changed for one evening only; not among the family's recipes. */
   one_off: boolean;
   based_on: string | null;
+  /** The groups it is in, see lib/recipes/meals. */
+  meals: string[];
+  side_kinds: string[];
+  goes_with: string[] | null;
 };
 
 export type RecipeStats = {

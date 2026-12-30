@@ -6,9 +6,11 @@ import { Plus, Trash2 } from "lucide-react";
 import { useSafeTransition } from "@/components/safe-transition";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MEAL_LABELS, MEALS, SIDE_KINDS, SIDE_LABELS } from "@/lib/recipes/meals";
 import type { RecipeForm } from "@/lib/recipes/edit-form";
 import { cn } from "@/lib/utils";
 import { editRecipe } from "../../../actions";
+import { GroupChips } from "../../group-chips";
 
 const area = "w-full rounded-md border border-border bg-surface px-4 py-3 text-base placeholder:text-muted-foreground focus:border-accent focus:outline-none";
 
@@ -69,6 +71,13 @@ export function EditRecipeForm({ recipeId, initial, oneOff, day }: Props) {
             <option value="krevende">Krevende</option>
           </select>
         </Field>
+        <GroupChips legend="Spises som" options={MEALS} labels={MEAL_LABELS} value={form.meals} onChange={(meals) => set({ meals })} />
+        {form.meals.includes("middag") && (
+          <GroupChips legend="Passer godt med" hint="Dette foreslås ved siden av retten når dere velger den til middag." options={SIDE_KINDS} labels={SIDE_LABELS} value={form.goesWith} onChange={(goesWith) => set({ goesWith })} />
+        )}
+        {form.meals.includes("siderett") && (
+          <GroupChips legend="Type siderett" hint="Bestemmer hvilke middager den foreslås til." options={SIDE_KINDS} labels={SIDE_LABELS} value={form.sideKinds} onChange={(sideKinds) => set({ sideKinds })} />
+        )}
       </section>
 
       <section>

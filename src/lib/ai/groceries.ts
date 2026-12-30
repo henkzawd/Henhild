@@ -184,7 +184,7 @@ export async function mealIdeasFromPurchases(admin: SupabaseClient, ctx: Ctx, wi
   if (usual.length < 5) throw new AiUnavailable("Appen trenger litt mer handlehistorikk først. Hak av varer på handlelisten noen uker, så kommer ideene.");
 
   const { client, record } = await aiSession(admin, { ...ctx, feature: "ideas" });
-  const recipes = await TOOLS.find((t) => t.name === "hent_oppskrifter")!.run({ admin, householdId: ctx.householdId, userId: ctx.userId }, {});
+  const recipes = await TOOLS.find((t) => t.name === "hent_oppskrifter")!.run({ admin, householdId: ctx.householdId, userId: ctx.userId }, { gruppe: "middag" });
 
   const response = await client.messages.parse({
     model: AI_MODEL_LIGHT,

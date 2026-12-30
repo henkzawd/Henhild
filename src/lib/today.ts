@@ -13,6 +13,7 @@ export type Dinner = {
   title: string;
   note: string | null;
   recipe: { id: string; title: string; total_minutes: number | null; active_minutes: number | null; tags: string[]; steps: string[] } | null;
+  sides: { recipe: { title: string } }[];
 } | null;
 
 /**
@@ -31,7 +32,7 @@ export async function todaySummary(
   const [dinnerRes, tasksRes, shoppingRes, subsRes, wishesRes, neededRes] = await Promise.all([
     supabase
       .from("meal_plan_entries")
-      .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes, tags, steps)")
+      .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes, tags, steps), sides:meal_plan_sides(recipe:recipes(title))")
       .eq("household_id", householdId)
       .in("date", [today, tomorrow]),
     supabase.from("tasks").select(TASK_COLUMNS).eq("household_id", householdId).is("completed_at", null).limit(300),

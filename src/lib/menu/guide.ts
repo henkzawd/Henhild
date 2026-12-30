@@ -3,6 +3,7 @@
  * Friday proposal through the connector (hent_ukesmeny), so both follow the same rules.
  */
 export const MENU_RULES = `Middager for en familie i Oslo: 2 voksne og 1 lite barn. Maten skal være god og variert, så de gleder seg til den. De sparer penger på å lage mer om gangen, ikke på kjedelig mat.
+- Middagene velges bare blant oppskrifter med «middag» i grupper. Sideretter, desserter og frokost/lunsj er ikke middager, og familien legger selv til tilbehør i appen.
 - Velg fra familiens oppskrifter. Prioriter retter merket prioritert_neste_uke, favorittene (favoritt), de med høy karakter, og retter som deler ingredienser og bruker opp det som er åpnet, så lite kastes. Ikke gjenta retter fra de siste to ukene.
 - Stor porsjon: ta med to retter i uka som lages i stor porsjon og er like gode dagen etter (lasagne, gryterett, suppe, chili, helstekt kylling). Er mange kvelder borte eller med ferdigmat, holder det med én.
   Sett ekstra_porsjoner (voksenporsjoner utover kveldens middag; 2,5 er én familiemiddag til) og resten_til: «middag», «matpakke» eller «fryser».

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 type Choice = { label: string; href: string; active: boolean };
 type Props = {
+  groups: Choice[];
   sorts: Choice[];
   filters: Choice[];
   recipes: (Searchable & { id: string; row: React.ReactNode })[];
@@ -18,7 +19,7 @@ type Props = {
 };
 
 /** The recipes with a search field on top. The search is kept in the address, so it is still there after a look at a recipe. */
-export function RecipeList({ sorts, filters, recipes, empty }: Props) {
+export function RecipeList({ groups, sorts, filters, recipes, empty }: Props) {
   const params = useSearchParams();
   const [query, setQuery] = useState(params.get("sok") ?? "");
   const found = searchRecipes(recipes, query);
@@ -66,6 +67,19 @@ export function RecipeList({ sorts, filters, recipes, empty }: Props) {
         )}
       </form>
 
+      <nav aria-label="Type oppskrift" className="-mx-5 mb-4 flex gap-5 overflow-x-auto border-b border-border px-5">
+        {groups.map((g) => (
+          <Link
+            key={g.label}
+            href={withSearch(g.href, query)}
+            aria-current={g.active ? "page" : undefined}
+            className={cn("-mb-px shrink-0 border-b-2 py-2.5 text-sm", g.active ? "border-foreground font-medium" : "border-transparent text-muted-foreground")}
+          >
+            {g.label}
+          </Link>
+        ))}
+      </nav>
+
       <div className="mb-4 flex gap-2 overflow-x-auto">
         {sorts.map((s) => (
           <Link
@@ -94,7 +108,7 @@ export function RecipeList({ sorts, filters, recipes, empty }: Props) {
         empty
       ) : found.length === 0 ? (
         <EmptyState icon={<Search />} title={`Ingen treff på «${query.trim()}»`}>
-          {filters.some((f) => f.active) ? "Prøv et annet ord, eller slå av filtrene over." : "Prøv et annet ord eller en ingrediens."}
+          {filters.some((f) => f.active) || !groups[0].active ? "Prøv et annet ord, eller let i alle oppskriftene." : "Prøv et annet ord eller en ingrediens."}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">

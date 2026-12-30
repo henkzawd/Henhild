@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { classifyRecipe } from "@/lib/ai/classify";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { readRecipeWithAi } from "@/lib/ai/recipe";
 import { extractRecipeFromHtml, isComplete, isSafePublicUrl, metaImage, pageText, pageTitle, type ImportedRecipe } from "./import";
@@ -67,6 +68,8 @@ export async function importRecipe(
       .from("recipe_ingredients")
       .insert(ingredients.map((i, position) => ({ ...i, recipe_id: row.id, household_id: ctx.householdId, position })));
   }
+  // Which group it belongs in, and what goes with it. If Claude can't be asked it is a dinner until they say otherwise.
+  await classifyRecipe(admin, ctx, row.id as string);
   await admin.from("activity_log").insert({
     household_id: ctx.householdId,
     user_id: ctx.userId,

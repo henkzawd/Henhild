@@ -1,5 +1,6 @@
 import { categorize } from "@/lib/shopping/categorize";
 import { DEFAULT_ADULTS, DEFAULT_CHILDREN, formatQuantity, portions } from "@/lib/recipes/servings";
+import { MEALS, SIDE_KINDS } from "@/lib/recipes/meals";
 import type { Alternative } from "@/lib/recipes/types";
 import { ToolError } from "./common";
 
@@ -9,7 +10,7 @@ import { ToolError } from "./common";
  */
 
 export const RECIPE_COLUMNS =
-  "id, title, description, total_minutes, active_minutes, difficulty, tags, priority, favorite, one_off, based_on, base_servings, servings_adults, servings_children, steps, source_url, source_name, archived";
+  "id, title, description, total_minutes, active_minutes, difficulty, tags, priority, favorite, one_off, based_on, base_servings, servings_adults, servings_children, steps, source_url, source_name, archived, meals, side_kinds, goes_with";
 export const INGREDIENT_COLUMNS = "recipe_id, position, name, quantity, unit, category, optional, note, alternatives";
 
 export type RecipeRow = {
@@ -30,6 +31,9 @@ export type RecipeRow = {
   steps: string[];
   source_url: string | null;
   source_name: string | null;
+  meals?: string[];
+  side_kinds?: string[];
+  goes_with?: string[] | null;
 };
 
 export type IngredientRow = {
@@ -196,6 +200,20 @@ export function planRecipeEdit(args: Record<string, unknown>, recipe: RecipeRow,
     set("difficulty", d, "vanskelighetsgrad", d === recipe.difficulty);
   }
 
+  const list = (field: string, column: "meals" | "side_kinds" | "goes_with", allowed: readonly string[], label: string) => {
+    if (!has(args, field)) return;
+    const value = args[field];
+    if (!Array.isArray(value) || value.some((x) => !allowed.includes(x as string))) throw new ToolError(`${field} må være en liste med noen av: ${allowed.join(", ")}.`);
+    const next = [...new Set(value as string[])];
+    if (column === "meals" && !next.length) throw new ToolError("grupper må ha minst én gruppe.");
+    // "Nothing goes with it" is an answer; not looked at yet is not.
+    const now = recipe[column] ?? (column === "goes_with" ? null : column === "meals" ? ["middag"] : []);
+    set(column, next, label, next.join() === now?.join());
+  };
+  list("grupper", "meals", MEALS, "grupper");
+  list("tilbehor_type", "side_kinds", SIDE_KINDS, "type siderett");
+  list("passer_med", "goes_with", SIDE_KINDS, "hva som passer til");
+
   if (has(args, "porsjoner")) {
     const p = args.porsjoner;
     if (!p || typeof p !== "object") throw new ToolError("porsjoner må være { voksne, barn }.");
@@ -246,7 +264,7 @@ export function planRecipeEdit(args: Record<string, unknown>, recipe: RecipeRow,
     set("source_name", name, "kildenavn", name === recipe.source_name);
   }
 
-  const sent = ["tittel", "beskrivelse", "total_min", "aktiv_min", "vanskelighet", "porsjoner", "ingredienser", "fremgangsmate", "kilde_url", "kilde_navn"];
+  const sent = ["tittel", "beskrivelse", "total_min", "aktiv_min", "vanskelighet", "grupper", "tilbehor_type", "passer_med", "porsjoner", "ingredienser", "fremgangsmate", "kilde_url", "kilde_navn"];
   if (!sent.some((k) => has(args, k))) throw new ToolError("Ingenting å endre: send med minst ett felt i tillegg til id.");
 
   const givenNote = typeof args.endringsnotat === "string" ? args.endringsnotat.trim().slice(0, 500) : "";
@@ -284,6 +302,7 @@ export function recipeOut(r: RecipeRow, ingredients: IngredientRow[], stats: Sta
     aktiv_min: r.active_minutes,
     vanskelighet: r.difficulty,
     merkelapper: r.tags,
+    grupper: r.meals ?? ["middag"],
     prioritert_neste_uke: r.priority === "next_week",
     favoritt: r.favorite === true,
     karakter: stats?.avg_rating ?? null,
@@ -295,6 +314,8 @@ export function recipeOut(r: RecipeRow, ingredients: IngredientRow[], stats: Sta
     ingredienser: ingredients.map((i) => ingredientOut(i, full)),
     ...(full
       ? {
+          tilbehor_type: r.side_kinds ?? [],
+          passer_med: r.goes_with ?? null,
           fremgangsmate: r.steps ?? [],
           sist_endret: last ? { tid: last.created_at, av: last.author, notat: last.change_note } : null,
         }

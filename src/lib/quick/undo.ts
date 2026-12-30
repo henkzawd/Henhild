@@ -20,6 +20,8 @@ type Query = any;
 const SCOPES: Scope[] = [
   { table: "shopping_items", filter: (q) => q.eq("checked", false) },
   { table: "meal_plan_entries", filter: (q, s) => q.gte("date", addDays(s.today, -1)).lte("date", addDays(s.today, 21)) },
+  // After the dinners, so a dinner that comes back is there before what stood beside it.
+  { table: "meal_plan_sides", filter: (q, s) => q.gte("created_at", addDays(s.today, -60)) },
   { table: "tasks", filter: (q) => q.is("completed_at", null) },
   { table: "wishes", filter: (q) => q.eq("status", "active") },
   { table: "quick_orders", filter: (q) => q },

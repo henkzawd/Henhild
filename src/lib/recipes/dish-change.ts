@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { IngredientRow } from "@/lib/mcp/recipe-edit";
+import { SIDE_KINDS } from "./meals";
 import { formatQuantity, scaleQuantity } from "./servings";
 
 /**
@@ -12,6 +13,7 @@ export const DishChangeSchema = z.object({
   total_min: z.number().int().nullable(),
   aktiv_min: z.number().int().nullable().describe("Minutter noen faktisk jobber. Høyst total_min"),
   merkelapper: z.array(z.string()).describe("Rettens merkelapper etter endringen"),
+  passer_med: z.array(z.enum(SIDE_KINDS)).describe("Tilbehør som passer til retten etter endringen, det beste først, høyst tre"),
   ingredienser: z
     .array(
       z.object({

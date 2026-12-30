@@ -1,5 +1,6 @@
 import "server-only";
 import { mondayOf, todayInOslo } from "@/lib/dates";
+import { MEALS, SIDE_KINDS } from "@/lib/recipes/meals";
 import { latestVersion, saveRecipeChange } from "@/lib/recipes/versions";
 import { refreshMenusUsingRecipe } from "@/lib/shopping/server";
 import { log, str, ToolError, type McpContext, type Tool } from "./common";
@@ -56,6 +57,9 @@ export const RECIPE_TOOLS: Tool[] = [
         total_min: { type: ["integer", "null"], minimum: 0 },
         aktiv_min: { type: ["integer", "null"], minimum: 0, description: "Minutter noen faktisk jobber. Høyst total_min." },
         vanskelighet: { type: ["string", "null"], enum: ["enkel", "middels", "krevende", null] },
+        grupper: { type: "array", minItems: 1, items: { type: "string", enum: MEALS }, description: "Hva retten spises som, én eller flere. frokost gjelder også lunsj." },
+        passer_med: { type: "array", items: { type: "string", enum: SIDE_KINDS }, description: "For middager: tilbehør som passer og som retten mangler, det beste først." },
+        tilbehor_type: { type: "array", items: { type: "string", enum: SIDE_KINDS }, description: "For sideretter: hva slags tilbehør det er." },
         porsjoner: {
           type: "object",
           description: "Hvem mengdene gjelder for. Standard 2 voksne + 1 barn.",

@@ -8,9 +8,10 @@ import { buildShoppingFromMenu, type MenuIngredient } from "@/lib/shopping/from-
 import { withFixed } from "@/lib/shopping/fixed";
 import { listCost, priceBook, unpriced, usedCost, type ItemPrice, type PriceLine } from "@/lib/shopping/prices";
 import { loadPrices } from "@/lib/shopping/prices-server";
-import { dueFixedStaples, planForShopping, syncMenuToList } from "@/lib/shopping/server";
+import { dueFixedStaples, planForShopping, sideInputs, syncMenuToList, type PlannedSide } from "@/lib/shopping/server";
 import { isBatchFriendly, itemsForSimple, mealsFrom, type ExtraUse } from "./leftovers";
 import { tidyNote, tradeDays } from "./day-before";
+import { sidesFollow } from "./sides";
 import { kindOf, rankDishes, type RankedDish } from "./rank";
 
 type Ctx = { admin: SupabaseClient; householdId: string };
@@ -129,7 +130,7 @@ export async function replaceEntry(
     })
     .eq("id", before.id);
   if (error) return null;
-  if (next.recipe?.id !== before.recipe_id) notes.push(await dropPriority(ctx, before));
+  if (next.recipe?.id !== before.recipe_id) notes.push(await dropPriority(ctx, before), await sidesFollow(ctx, before.id, next.recipe?.id ?? null));
   await tidyNotes(ctx, [before.date]);
   if (keepsBatch) {
     const rest = await restOf(ctx, before.id);
@@ -269,9 +270,10 @@ type CostEntry = {
   extra_portions: number;
   items: string[] | null;
   recipe: { title: string; base_servings: number; ingredients: MenuIngredient[] } | null;
+  sides?: PlannedSide[];
 };
 
-/** The lines a dinner uses, for just that dinner. */
+/** The lines a dinner uses with its side dishes, for just that dinner. */
 function dinnerLines(e: CostEntry) {
   return buildShoppingFromMenu([
     {
@@ -285,6 +287,7 @@ function dinnerLines(e: CostEntry) {
       ingredients: (e.recipe?.ingredients ?? []).map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) })),
       items: e.recipe ? [] : (e.items ?? []),
     },
+    ...sideInputs(e),
   ]).filter((l) => !l.optional);
 }
 
@@ -312,7 +315,7 @@ export async function menuCosts(supabase: SupabaseClient, householdId: string, p
     dueFixedStaples(supabase, householdId),
     supabase
       .from("meal_plan_entries")
-      .select("id, adults, children, extra_portions, items, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives))")
+      .select("id, adults, children, extra_portions, items, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)), sides:meal_plan_sides(recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)))")
       .eq("plan_id", planId),
   ]);
   const drafts = plan ? buildShoppingFromMenu(plan.entries) : [];
@@ -353,11 +356,11 @@ export type Suggestion = RankedDish & {
 /** The family's own recipes for one day, best first (see rankDishes). Not what was eaten lately or is planned already. */
 export async function dinnerSuggestions(supabase: SupabaseClient, householdId: string, date: string): Promise<{ suggestions: Suggestion[]; bigBatch: boolean }> {
   const [{ data: recipes }, { data: stats }, { data: recent }, ings] = await Promise.all([
-    supabase.from("recipes").select("id, title, tags, total_minutes, active_minutes, priority, favorite").eq("household_id", householdId).eq("archived", false),
+    supabase.from("recipes").select("id, title, tags, total_minutes, active_minutes, priority, favorite").eq("household_id", householdId).eq("archived", false).contains("meals", ["middag"]),
     supabase.from("recipe_stats").select("recipe_id, avg_rating").eq("household_id", householdId),
     supabase
       .from("meal_plan_entries")
-      .select("date, recipe_id, items, extra_portions, recipe:recipes(tags, based_on)")
+      .select("date, recipe_id, items, extra_portions, recipe:recipes(tags, based_on), sides:meal_plan_sides(recipe_id)")
       .eq("household_id", householdId)
       .gte("date", addDays(date, -14))
       .lte("date", addDays(date, 7)),
@@ -365,7 +368,7 @@ export async function dinnerSuggestions(supabase: SupabaseClient, householdId: s
       supabase.from("recipe_ingredients").select("recipe_id, name").eq("household_id", householdId).eq("optional", false).order("id").range(from, to),
     ),
   ]);
-  type Planned = { date: string; recipe_id: string | null; items: string[] | null; extra_portions: number; recipe: { tags: string[]; based_on: string | null } | null };
+  type Planned = { date: string; recipe_id: string | null; items: string[] | null; extra_portions: number; recipe: { tags: string[]; based_on: string | null } | null; sides: { recipe_id: string }[] };
   const planned = (recent ?? []) as unknown as Planned[];
   const others = planned.filter((e) => e.date !== date);
   const own = planned.find((e) => e.date === date);
@@ -375,7 +378,10 @@ export async function dinnerSuggestions(supabase: SupabaseClient, householdId: s
   const names = new Map<string, string[]>();
   for (const i of ings) names.set(i.recipe_id, [...(names.get(i.recipe_id) ?? []), i.name]);
   const week = others.filter((e) => mondayOf(e.date) === mondayOf(date));
-  const bought = week.flatMap((e) => (e.recipe_id ? (names.get(e.recipe_id) ?? []) : (e.items ?? []).map((line) => parseIngredientLine(line).name)));
+  const bought = week.flatMap((e) => [
+    ...(e.recipe_id ? (names.get(e.recipe_id) ?? []) : (e.items ?? []).map((line) => parseIngredientLine(line).name)),
+    ...e.sides.flatMap((s) => names.get(s.recipe_id) ?? []),
+  ]);
 
   type R = { id: string; title: string; tags: string[]; total_minutes: number | null; active_minutes: number | null; priority: string; favorite: boolean };
   const dishes = ((recipes ?? []) as R[])

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GripVertical, Sparkles } from "lucide-react";
@@ -31,6 +32,7 @@ type Entry = {
   extra_use: ExtraUse | null;
   leftover_of: string | null;
   recipe: { id: string; title: string; total_minutes: number | null; one_off: boolean; tags: string[]; steps: string[] } | null;
+  sides: { recipe: { id: string; title: string } }[];
 };
 type Plan = { id: string; week_start: string; status: "draft" | "approved" | "shopped"; entries: Entry[] };
 
@@ -43,7 +45,10 @@ const startEarly = (e: Entry | null | undefined): StartEarly | null =>
   e?.recipe && needsDayBefore(e.recipe) ? { title: e.recipe.title, href: `/mat/oppskrifter/${e.recipe.id}?dag=${e.date}` } : null;
 const longDay = (date: string) => formatDay(date, { weekday: "long" });
 
-export default async function MenuPage() {
+export default async function MenuPage({ searchParams }: PageProps<"/mat">) {
+  // Just chose a dish somewhere else: open that day on what can stand beside it.
+  const { tilbehor } = await searchParams;
+  const sidesFor = typeof tilbehor === "string" ? tilbehor : null;
   const profile = await requireProfile();
   const today = todayInOslo();
   const thisWeek = mondayOf(today);
@@ -54,7 +59,7 @@ export default async function MenuPage() {
     supabase
       .from("meal_plans")
       .select(
-        "id, week_start, status, entries:meal_plan_entries(id, date, title, note, adults, children, extra_portions, extra_use, leftover_of, recipe:recipes(id, title, total_minutes, one_off, tags, steps))",
+        "id, week_start, status, entries:meal_plan_entries(id, date, title, note, adults, children, extra_portions, extra_use, leftover_of, recipe:recipes(id, title, total_minutes, one_off, tags, steps), sides:meal_plan_sides(recipe:recipes(id, title)))",
       )
       .in("week_start", [thisWeek, nextWeek]),
     supabase.from("week_marks").select("week_start, kind").in("week_start", [thisWeek, nextWeek]),
@@ -85,6 +90,7 @@ export default async function MenuPage() {
             kind={(marks?.find((m) => m.week_start === week)?.kind as WeekKind | undefined) ?? null}
             label={week === thisWeek ? "Denne uken" : "Neste uke"}
             ai={hasAnthropicKey()}
+            sidesFor={sidesFor}
           />
         );
       })}
@@ -118,6 +124,7 @@ function Week({
   kind,
   label,
   ai,
+  sidesFor,
 }: {
   weekStart: string;
   today: string;
@@ -128,6 +135,7 @@ function Week({
   kind: WeekKind | null;
   label: string;
   ai: boolean;
+  sidesFor: string | null;
 }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const entries = plan?.entries ?? [];
@@ -163,6 +171,19 @@ function Week({
             <span className="block">{title}</span>
           ) : (
             <span className="text-muted-foreground/60">–</span>
+          )}
+          {entry && entry.sides.length > 0 && (
+            <span className="block text-sm text-muted-foreground">
+              Med{" "}
+              {entry.sides.map(({ recipe }, i) => (
+                <Fragment key={recipe.id}>
+                  {i > 0 && ", "}
+                  <Link href={`/mat/oppskrifter/${recipe.id}`} className="underline decoration-border underline-offset-4">
+                    {recipe.title}
+                  </Link>
+                </Fragment>
+              ))}
+            </span>
           )}
           {entry && <Details entry={entry} rest={entries.find((e) => e.leftover_of === entry.id) ?? null} cost={cost?.dinners[entry.id] ?? null} />}
         </>
@@ -204,7 +225,7 @@ function Week({
           Dra i <GripVertical className="size-4 text-foreground/70" aria-label="ikonet med prikker" /> for å bytte plass på to middager.
         </p>
       )}
-      <WeekList days={rows} dayAfter={dayAfter} ordered={plan?.status === "shopped"} ai={ai} />
+      <WeekList days={rows} dayAfter={dayAfter} ordered={plan?.status === "shopped"} ai={ai} sidesFor={sidesFor} />
       {kind === "besok" && nextUp && plan?.status !== "shopped" && (
         <GuestForm days={entries.map(({ id, date, adults, children }) => ({ id, date, adults, children })).sort((a, b) => a.date.localeCompare(b.date))} />
       )}

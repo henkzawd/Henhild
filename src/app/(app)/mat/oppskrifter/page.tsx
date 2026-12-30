@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { Stars } from "@/components/stars";
 import { listRecipes, type RecipeListItem } from "@/lib/recipes/queries";
+import { MEAL_GROUPS, MEAL_LABELS, MEALS, type Meal } from "@/lib/recipes/meals";
 import { ODA_FAVORITE_TAG } from "@/lib/recipes/types";
 import { DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { createClient } from "@/lib/supabase/server";
@@ -37,8 +38,9 @@ function sortRecipes(list: RecipeListItem[], sort: SortKey) {
 }
 
 export default async function RecipesPage({ searchParams }: PageProps<"/mat/oppskrifter">) {
-  const { sort: rawSort, enkel, oda, favoritter } = await searchParams;
+  const { gruppe, sort: rawSort, enkel, oda, favoritter } = await searchParams;
   const sort: SortKey = typeof rawSort === "string" && rawSort in SORTS ? (rawSort as SortKey) : "navn";
+  const group = MEALS.find((m) => m === gruppe) ?? null;
   const onlyEasy = enkel === "1";
   const onlyOda = oda === "1";
   const onlyFavorites = favoritter === "1";
@@ -48,12 +50,14 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
     supabase.from("recipes").select("id, title").eq("archived", true).eq("one_off", false).order("updated_at", { ascending: false }).limit(30),
   ]);
   const filtered = all
+    .filter((r) => !group || r.meals.includes(group))
     .filter((r) => !onlyEasy || r.difficulty === "enkel")
     .filter((r) => !onlyFavorites || r.favorite)
     .filter((r) => !onlyOda || r.tags.includes(ODA_FAVORITE_TAG));
   const recipes = sortRecipes(filtered, sort);
-  const href = (s: SortKey, easy: boolean, odaOnly = onlyOda, favoritesOnly = onlyFavorites) => {
+  const href = (s: SortKey, easy: boolean, odaOnly = onlyOda, favoritesOnly = onlyFavorites, meal: Meal | null = group) => {
     const params = new URLSearchParams();
+    if (meal) params.set("gruppe", meal);
     if (s !== "navn") params.set("sort", s);
     if (easy) params.set("enkel", "1");
     if (odaOnly) params.set("oda", "1");
@@ -65,6 +69,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
   return (
     <div className="px-5">
       <RecipeList
+        groups={[null, ...MEALS].map((m) => ({ label: m ? MEAL_GROUPS[m] : "Alle", href: href(sort, onlyEasy, onlyOda, onlyFavorites, m), active: group === m }))}
         sorts={(Object.keys(SORTS) as SortKey[]).map((key) => ({ label: SORTS[key].label, href: href(key, onlyEasy), active: sort === key }))}
         filters={[
           { label: "Favoritter", href: href(sort, onlyEasy, onlyOda, !onlyFavorites), active: onlyFavorites },
@@ -72,14 +77,14 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
           { label: "Bare enkle", href: href(sort, !onlyEasy), active: onlyEasy },
         ]}
         empty={
-          <EmptyState icon={<ChefHat />} title={onlyFavorites ? "Ingen favoritter her ennå" : "Ingen oppskrifter ennå"}>
+          <EmptyState icon={<ChefHat />} title={onlyFavorites ? "Ingen favoritter her ennå" : all.length ? "Ingen oppskrifter her ennå" : "Ingen oppskrifter ennå"}>
             {onlyFavorites ? "Trykk på hjertet ved en oppskrift dere liker." : "Lim inn en lenke til en oppskrift du liker, eller skriv inn en selv."}
           </EmptyState>
         }
         recipes={recipes.map((r) => ({
           id: r.id,
           title: r.title,
-          keywords: [r.description, ...r.tags, ...r.ingredientNames].filter(Boolean).join(" "),
+          keywords: [r.description, ...r.meals.map((m) => MEAL_LABELS[m as Meal]), ...r.tags, ...r.ingredientNames].filter(Boolean).join(" "),
           row: (
             <>
               <Link href={`/mat/oppskrifter/${r.id}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-1 active:bg-muted">
@@ -98,6 +103,7 @@ export default async function RecipesPage({ searchParams }: PageProps<"/mat/opps
                     {r.difficulty && r.difficulty !== "enkel" && <span>{DIFFICULTY_LABELS[r.difficulty]}</span>}
                     <Stars value={r.stats?.avg_rating ?? null} />
                     {(r.stats?.times_cooked ?? 0) > 0 && <span>Laget {r.stats!.times_cooked}×</span>}
+                    {!group && r.meals.join() !== "middag" && <span>{r.meals.map((m) => MEAL_LABELS[m as Meal]).join(" · ")}</span>}
                     {r.tags.includes(ODA_FAVORITE_TAG) && (
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">Oda-favoritt</span>
                     )}

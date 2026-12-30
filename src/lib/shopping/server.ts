@@ -39,21 +39,37 @@ type PlanRow = {
     include_optional: boolean;
     chosen_alternatives: Record<string, number> | null;
     recipe: { title: string; base_servings: number; ingredients: MenuIngredient[] } | null;
+    sides: PlannedSide[];
   }[];
 };
+
+export type PlannedSide = { recipe: { title: string; base_servings: number; ingredients: MenuIngredient[] } };
+
+/** Side dishes and desserts with a dinner, for those who eat that evening (a big batch is only of the dinner itself). */
+export function sideInputs(e: { adults: number; children: number; sides?: PlannedSide[] }): MenuEntryInput[] {
+  return (e.sides ?? []).map(({ recipe }) => ({
+    recipeTitle: recipe.title,
+    baseServings: Number(recipe.base_servings),
+    adults: e.adults,
+    children: e.children,
+    includeOptional: false,
+    chosenAlternatives: {},
+    ingredients: recipe.ingredients.map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) })),
+  }));
+}
 
 /** A week's dinners, ready for buildShoppingFromMenu. */
 export async function planForShopping(supabase: SupabaseClient, planId: string) {
   const { data } = await supabase
     .from("meal_plans")
     .select(
-      "id, household_id, entries:meal_plan_entries(id, title, adults, children, extra_portions, items, include_optional, chosen_alternatives, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)))",
+      "id, household_id, entries:meal_plan_entries(id, title, adults, children, extra_portions, items, include_optional, chosen_alternatives, recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives)), sides:meal_plan_sides(recipe:recipes(title, base_servings, ingredients:recipe_ingredients(id, name, quantity, unit, category, optional, note, alternatives))))",
     )
     .eq("id", planId)
     .maybeSingle();
   if (!data) return null;
   const plan = data as unknown as PlanRow;
-  const entries: (MenuEntryInput & { id: string })[] = plan.entries
+  const dinners: (MenuEntryInput & { id: string })[] = plan.entries
     .filter((e) => e.recipe || e.items?.length)
     .map((e) => ({
       id: e.id,
@@ -67,6 +83,8 @@ export async function planForShopping(supabase: SupabaseClient, planId: string) 
       ingredients: (e.recipe?.ingredients ?? []).map((i) => ({ ...i, quantity: i.quantity === null ? null : Number(i.quantity) })),
       items: e.recipe ? [] : (e.items ?? []),
     }));
+  // Under the dinner's own id, so what the dinner needs includes what stands beside it.
+  const entries = [...dinners, ...plan.entries.flatMap((e) => sideInputs(e).map((s) => ({ ...s, id: e.id })))];
   return { householdId: plan.household_id, entries };
 }
 
@@ -232,9 +250,16 @@ export async function refreshMenusUsingRecipe(
 ) {
   let query = supabase.from("meal_plan_entries").select("plan_id, plan:meal_plans(status)").eq("recipe_id", recipeId).gte("date", fromDate);
   if (householdId) query = query.eq("household_id", householdId);
-  const { data } = await query;
+  let beside = supabase
+    .from("meal_plan_sides")
+    .select("entry:meal_plan_entries!inner(plan_id, date, plan:meal_plans(status))")
+    .eq("recipe_id", recipeId)
+    .gte("entry.date", fromDate);
+  if (householdId) beside = beside.eq("household_id", householdId);
+  const [{ data }, { data: sides }] = await Promise.all([query, beside]);
+  type Used = { plan_id: string; plan: { status: string } | null };
   const plans = new Set(
-    ((data ?? []) as unknown as { plan_id: string; plan: { status: string } | null }[])
+    [...((data ?? []) as unknown as Used[]), ...((sides ?? []) as unknown as { entry: Used }[]).map((s) => s.entry)]
       .filter((e) => e.plan?.status === "approved")
       .map((e) => e.plan_id),
   );

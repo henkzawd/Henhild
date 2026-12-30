@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { formatLongDate, greeting, todayInOslo } from "@/lib/dates";
 import { describeTime } from "@/lib/recipes/time";
+import { joinNames } from "@/lib/recipes/meals";
 import { dinnerTitle, todayEvents, todaySummary, weekShop } from "@/lib/today";
 import type { HouseholdEvent } from "@/lib/calendar/server";
 import { TodayTasks } from "./today-tasks";
@@ -61,6 +62,7 @@ export default async function TodayPage() {
               className="block rounded-lg border border-border bg-surface p-4 active:bg-muted"
             >
               <p className="text-lg font-medium">{dinnerTitle(s.dinner)}</p>
+              {s.dinner.sides.length > 0 && <p className="text-sm">Med {joinNames(s.dinner.sides.map((x) => x.recipe.title))}</p>}
               {time && (
                 <p className="mt-1 text-sm text-muted-foreground">
                   {time.total} min{time.active !== null && time.waiting ? ` · ${time.active} min aktiv` : ""}

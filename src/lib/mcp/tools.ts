@@ -20,6 +20,7 @@ import { ORDER_TOOLS } from "./order-tools";
 import { after } from "next/server";
 import { EXTRA_USES, itemsForSimple, type ExtraUse } from "@/lib/menu/leftovers";
 import { planningFacts } from "@/lib/menu/planning";
+import { MEALS } from "@/lib/recipes/meals";
 import { MENU_RULES } from "@/lib/menu/guide";
 import { menuCosts } from "@/lib/menu/server";
 import { estimatePrices } from "@/lib/ai/groceries";
@@ -337,6 +338,7 @@ export const TOOLS: Tool[] = [
         sok: { type: "string", description: "Del av navnet eller en merkelapp, f.eks. «fisk»." },
         maks_aktiv_tid: { type: "integer", description: "Bare retter med høyst så mange minutter aktiv tid." },
         bare_enkle: { type: "boolean" },
+        gruppe: { type: "string", enum: MEALS, description: "Bare oppskrifter i denne gruppen, f.eks. middag når du lager ukesmeny. frokost gjelder også lunsj." },
       },
     },
     run: async (ctx, args) => {
@@ -362,6 +364,7 @@ export const TOOLS: Tool[] = [
         .filter((r) => !search || r.title.toLowerCase().includes(search) || (r.tags as string[]).some((t) => t.includes(search)))
         .filter((r) => maxActive === null || (r.active_minutes ?? r.total_minutes ?? 999) <= maxActive)
         .filter((r) => !args.bare_enkle || r.difficulty === "enkel")
+        .filter((r) => !str(args.gruppe) || (r.meals ?? ["middag"]).includes(str(args.gruppe)!))
         .map((r) => recipeOut(r, byRecipe.get(r.id) ?? [], (stats ?? []).find((x) => x.recipe_id === r.id), false));
     },
   },
@@ -378,7 +381,7 @@ export const TOOLS: Tool[] = [
       if (!DATE.test(start)) throw new ToolError("uke_start må være ÅÅÅÅ-MM-DD.");
       const { data } = await ctx.admin
         .from("meal_plans")
-        .select("id, week_start, status, source, notes, entries:meal_plan_entries(date, title, note, adults, children, extra_portions, extra_use, items, recipe:recipes(id, title))")
+        .select("id, week_start, status, source, notes, entries:meal_plan_entries(date, title, note, adults, children, extra_portions, extra_use, items, recipe:recipes(id, title), tilbehor:meal_plan_sides(recipe:recipes(id, title)))")
         .eq("household_id", ctx.householdId)
         .eq("week_start", mondayOf(start))
         .maybeSingle();
@@ -544,7 +547,7 @@ export const TOOLS: Tool[] = [
       const tasks = (await TOOLS.find((t) => t.name === "hent_oppgaver")!.run(ctx, {})) as { forfaller_dato: string | null; forfalt: boolean }[];
       const { data: dinner } = await ctx.admin
         .from("meal_plan_entries")
-        .select("title, note, recipe:recipes(title, total_minutes, active_minutes)")
+        .select("title, note, recipe:recipes(title, total_minutes, active_minutes), tilbehor:meal_plan_sides(recipe:recipes(title))")
         .eq("household_id", ctx.householdId)
         .eq("date", today)
         .maybeSingle();

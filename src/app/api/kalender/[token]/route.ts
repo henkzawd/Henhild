@@ -4,6 +4,7 @@ import { hashToken } from "@/lib/mcp/server";
 import { addDays, todayInOslo } from "@/lib/dates";
 import { buildIcs, type IcsEvent } from "@/lib/calendar/ics";
 import { fromOsloParts } from "@/lib/tasks/recurrence";
+import { joinNames } from "@/lib/recipes/meals";
 import { describeTime } from "@/lib/recipes/time";
 
 /**
@@ -32,7 +33,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     name = "Middag";
     const { data } = await admin
       .from("meal_plan_entries")
-      .select("id, date, title, note, plan:meal_plans!inner(status), recipe:recipes(id, title, total_minutes, active_minutes, tags, steps)")
+      .select("id, date, title, note, plan:meal_plans!inner(status), recipe:recipes(id, title, total_minutes, active_minutes, tags, steps), sides:meal_plan_sides(recipe:recipes(title))")
       .eq("household_id", feed.household_id)
       .gte("date", addDays(today, -14))
       .lte("date", addDays(today, 35));
@@ -43,6 +44,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       note: string | null;
       plan: { status: string };
       recipe: { id: string; title: string; total_minutes: number | null; active_minutes: number | null; tags: string[]; steps: string[] } | null;
+      sides: { recipe: { title: string } }[];
     };
     const rows = (data ?? []) as unknown as Row[];
     for (const e of rows) {
@@ -61,6 +63,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         title: `${e.plan.status === "draft" ? "Forslag: " : ""}${title}`,
         description: [
           time ? `${time.total} min${time.active !== null ? `, ${time.active} min aktiv` : ""}` : null,
+          e.sides.length ? `Ved siden av: ${joinNames(e.sides.map((s) => s.recipe.title))}` : null,
           e.note,
           next ? `I kveld: gjør klar ${next.recipe!.title} til i morgen` : null,
           `Oppskrift: ${url}`,

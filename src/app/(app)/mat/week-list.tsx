@@ -32,10 +32,10 @@ function trade(days: Day[], [from, to]: [string, string]): Day[] {
  * The week, a row per day. The handle drags a dinner to another day (the arrow keys do the same), and the button
  * opens everything else that can be changed about it.
  */
-export function WeekList({ days: saved, dayAfter, ordered, ai }: { days: Day[]; dayAfter: StartEarly | null; ordered: boolean; ai: boolean }) {
+export function WeekList({ days: saved, dayAfter, ordered, ai, sidesFor }: { days: Day[]; dayAfter: StartEarly | null; ordered: boolean; ai: boolean; sidesFor: string | null }) {
   const [days, tradeNow] = useOptimistic(saved, trade);
   const [busy, start] = useSafeTransition();
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(saved.some((d) => d.date === sidesFor && d.entry) ? sidesFor : null);
   const [message, setMessage] = useState<{ date: string; text: string } | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -188,14 +188,15 @@ export function WeekList({ days: saved, dayAfter, ordered, ai }: { days: Day[]; 
             {open === date && (
               <div className="border-t border-border bg-muted/40 px-4 py-4">
                 <DinnerPanel
-                  key={entry?.id ?? "ledig"}
                   date={date}
                   entry={entry}
                   ordered={ordered}
                   ai={ai}
                   startOpen
+                  tab={date === sidesFor ? "tilbehor" : "bytt"}
+                  onChosen={(text) => setMessage(text ? { date, text } : null)}
                   onDone={(text, done) => {
-                    setMessage(text ? { date, text } : null);
+                    if (text || !done) setMessage(text ? { date, text } : null);
                     if (done) setOpen(null);
                   }}
                 />

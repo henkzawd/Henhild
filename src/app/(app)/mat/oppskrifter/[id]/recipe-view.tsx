@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Check, ChefHat, Clock, ExternalLink, Flag, History, Minus, Pencil, Plus, ShoppingBasket, Star, Utensils } from "lucide-react";
@@ -15,6 +15,7 @@ import {
   scaleFactor,
   scaleQuantity,
 } from "@/lib/recipes/servings";
+import { isDinner, isExtra, MEAL_LABELS, type Meal } from "@/lib/recipes/meals";
 import { cn } from "@/lib/utils";
 import { describeTime, DIFFICULTY_LABELS } from "@/lib/recipes/time";
 import { useSafeTransition } from "@/components/safe-transition";
@@ -23,7 +24,8 @@ import { formatDay } from "@/lib/dates";
 import type { PlannedDinner } from "@/lib/recipes/queries";
 import { DinnerPanel } from "../../dinner-panel";
 import { FavoriteButton } from "../../favorite-button";
-import { addToMenu, archiveRecipe, keepRecipe, logMeal, setPriority, undoRecipeChange, type ActionResult } from "../../actions";
+import { Sides } from "../../sides";
+import { addSideToDay, addToMenu, archiveRecipe, keepRecipe, logMeal, setPriority, undoRecipeChange, type ActionResult } from "../../actions";
 import { addRecipeToShoppingList } from "../../../handleliste/actions";
 import { CookMode } from "./cook-mode";
 
@@ -46,6 +48,8 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
   const [panel, setPanel] = useState<null | "rate" | "plan">(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useSafeTransition();
+  /** Just planned from here: something beside it? */
+  const [planned, setPlanned] = useState<string | null>(null);
   const [cooking, setCooking] = useState(false);
   const [doneSteps, setDoneSteps] = useState<Set<number>>(new Set());
   const time = describeTime(recipe.total_minutes, recipe.active_minutes);
@@ -53,6 +57,7 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
 
   const editHref = `/mat/oppskrifter/${recipe.id}/endre${dinner ? `?dag=${dinner.date}` : ""}`;
 
+  const asDinner = isDinner(recipe);
   const required = ingredients.filter((i) => !i.optional);
   const optional = ingredients.filter((i) => i.optional);
 
@@ -61,6 +66,7 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
       const res = await action();
       setMessage(res.ok ? (res.message ?? "Lagret") : res.error);
       if (res.ok) setPanel(null);
+      if (res.ok) setPlanned(res.entryId ?? null);
     });
   }
 
@@ -113,6 +119,7 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
             <Clock className="size-4" /> {recipe.total_minutes} min
           </span>
         )}
+        {recipe.meals.join() !== "middag" && <span>{recipe.meals.map((m) => MEAL_LABELS[m as Meal]).join(" · ")}</span>}
         {recipe.difficulty && <span>{DIFFICULTY_LABELS[recipe.difficulty]}</span>}
         <Stars value={stats?.avg_rating ?? null} />
         {(stats?.times_cooked ?? 0) > 0 && <span>Laget {stats!.times_cooked} ganger</span>}
@@ -138,11 +145,28 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
       {dinner && (
         <section className="mt-4 rounded-lg border border-border bg-surface p-3" aria-label="Middagen i ukesmenyen">
           <p className="mb-3 text-sm font-medium">Middag {formatDay(dinner.date, { weekday: "long", day: "numeric", month: "long" }).toLowerCase()}</p>
+          {dinner.sides.length > 0 && (
+            <p className="-mt-2 mb-3 text-sm text-muted-foreground">
+              Med{" "}
+              {dinner.sides.map((s, i) => (
+                <Fragment key={s.id}>
+                  {i > 0 && ", "}
+                  <Link href={`/mat/oppskrifter/${s.id}`} className="underline">
+                    {s.title}
+                  </Link>
+                </Fragment>
+              ))}
+            </p>
+          )}
           <DinnerPanel
             date={dinner.date}
             entry={{ ...dinner, title: recipe.title, isRecipe: true, oneOff: recipe.one_off }}
             ordered={dinner.ordered}
             ai={ai}
+            onChosen={(text) => {
+              if (text) showToast(text);
+              router.push(`/mat?tilbehor=${dinner.date}`);
+            }}
             onDone={(text, done, version) => {
               if (!done) return setMessage(text);
               if (text) showToast(text);
@@ -172,15 +196,19 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
       )}
 
       {/* Actions */}
-      <div className="mt-5 grid grid-cols-3 gap-2">
+      <div className="mt-5 grid auto-cols-fr grid-flow-col gap-2">
         <ActionButton icon={<Utensils />} label="Vi lagde den" active={panel === "rate"} onClick={() => setPanel(panel === "rate" ? null : "rate")} />
-        <ActionButton icon={<CalendarPlus />} label="Planlegg" active={panel === "plan"} onClick={() => setPanel(panel === "plan" ? null : "plan")} />
-        <ActionButton
-          icon={<Flag />}
-          label={recipe.priority === "next_week" ? "Prioritert" : "Neste uke"}
-          active={recipe.priority === "next_week"}
-          onClick={() => run(() => setPriority(recipe.id, recipe.priority !== "next_week"))}
-        />
+        {(asDinner || isExtra(recipe)) && (
+          <ActionButton icon={<CalendarPlus />} label="Planlegg" active={panel === "plan"} onClick={() => setPanel(panel === "plan" ? null : "plan")} />
+        )}
+        {asDinner && (
+          <ActionButton
+            icon={<Flag />}
+            label={recipe.priority === "next_week" ? "Prioritert" : "Neste uke"}
+            active={recipe.priority === "next_week"}
+            onClick={() => run(() => setPriority(recipe.id, recipe.priority !== "next_week"))}
+          />
+        )}
       </div>
 
       <Button
@@ -198,10 +226,10 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
       {panel === "rate" && <RatePanel pending={pending} onSave={(r, c) => run(() => logMeal(recipe.id, r, c))} />}
       {panel === "plan" && (
         <div className="mt-3 rounded-lg border border-border bg-surface p-3">
-          <p className="mb-2 px-1 text-sm text-muted-foreground">Hvilken dag?</p>
+          <p className="mb-2 px-1 text-sm text-muted-foreground">{asDinner ? "Hvilken dag?" : "Til middagen hvilken dag?"}</p>
           <div className="grid grid-cols-2 gap-2">
             {days.map((d) => (
-              <Button key={d.date} variant="secondary" size="sm" disabled={pending} onClick={() => run(() => addToMenu(recipe.id, d.date))}>
+              <Button key={d.date} variant="secondary" size="sm" disabled={pending} onClick={() => run(() => (asDinner ? addToMenu(recipe.id, d.date) : addSideToDay(recipe.id, d.date)))}>
                 {d.label}
               </Button>
             ))}
@@ -212,6 +240,12 @@ export function RecipeView({ recipe, ingredients, stats, lastChange, days, dinne
         <p role="status" className="mt-3 flex items-center gap-2 text-sm">
           <Check className="size-4 text-success" /> {message}
         </p>
+      )}
+      {planned && (
+        <section className="mt-3 rounded-lg border border-border bg-surface p-3 text-sm" aria-label="Tilbehør">
+          <p className="mb-3 font-medium">Noe ved siden av?</p>
+          <Sides entryId={planned} />
+        </section>
       )}
 
       {/* Portions */}
