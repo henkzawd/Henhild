@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, formatDay, mondayOf } from "@/lib/dates";
-import { followMenu, removeEntry, replaceEntry, settleLeftovers } from "@/lib/menu/server";
+import { followMenu, moveDinner, planFor, removeEntry, replaceEntry } from "@/lib/menu/server";
 import { itemsForSimple } from "@/lib/menu/leftovers";
 import { householdEvents, type HouseholdEvent } from "@/lib/calendar/server";
 import { parseWhen } from "@/lib/mcp/common";
@@ -113,18 +113,6 @@ export async function moveTask(ctx: Ctx, c: ChangeContext, id: string, when: str
 
 const resync = async (ctx: Ctx, planIds: string[]) => (await followMenu(ctx, planIds)).changed;
 
-async function planFor(ctx: Ctx, date: string): Promise<string | null> {
-  const week = mondayOf(date);
-  const { data } = await ctx.admin.from("meal_plans").select("id").eq("household_id", ctx.householdId).eq("week_start", week).maybeSingle();
-  if (data) return data.id as string;
-  const { data: created } = await ctx.admin
-    .from("meal_plans")
-    .insert({ household_id: ctx.householdId, week_start: week, created_by: ctx.userId })
-    .select("id")
-    .single();
-  return (created?.id as string) ?? null;
-}
-
 /** Removes the dinner on a day, and its ingredients from the shopping list if the menu was approved. */
 export async function removeDinner(ctx: Ctx, c: ChangeContext, date: string) {
   const dinner = c.dinners.find((d) => d.date === date);
@@ -145,26 +133,14 @@ export type DinnerSwap = {
 
 /** Swaps two days, or puts a new dinner (recipe or free text) on a day. */
 export async function swapDinner(ctx: Ctx, c: ChangeContext, s: DinnerSwap) {
-  const a = c.dinners.find((d) => d.date === s.dato);
   if (s.bytt_med_dato) {
-    const b = c.dinners.find((d) => d.date === s.bytt_med_dato);
-    if (!a && !b) return null;
-    const touched: string[] = [];
-    for (const [entry, to] of [
-      [a, s.bytt_med_dato],
-      [b, s.dato],
-    ] as const) {
-      if (!entry) continue;
-      const plan = await planFor(ctx, to);
-      if (!plan) continue;
-      await ctx.admin.from("meal_plan_entries").update({ date: to, plan_id: plan }).eq("id", entry.id);
-      touched.push(entry.plan_id, plan);
-    }
-    await settleLeftovers(ctx, touched);
-    const listChanged = await resync(ctx, touched);
-    return { notes: [] as string[], text: `byttet middagene ${formatDay(s.dato, { weekday: "long" })} og ${formatDay(s.bytt_med_dato, { weekday: "long" })}`, listChanged };
+    const res = await moveDinner(ctx, s.dato, s.bytt_med_dato);
+    if (!res) return null;
+    const listChanged = await resync(ctx, res.planIds);
+    return { notes: res.notes, text: `byttet middagene ${formatDay(s.dato, { weekday: "long" })} og ${formatDay(s.bytt_med_dato, { weekday: "long" })}`, listChanged };
   }
 
+  const a = c.dinners.find((d) => d.date === s.dato);
   const recipe = s.oppskrift_id ? c.recipes.find((r) => r.id === s.oppskrift_id) : null;
   const title = recipe ? null : s.tittel?.trim().slice(0, 120) || null;
   if (!recipe && !title) return null;

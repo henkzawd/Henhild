@@ -14,6 +14,7 @@ export const MENU_RULES = `Middager for en familie i Oslo: 2 voksne og 1 lite ba
   Sett voksne=1, barn=1, skriv kort i notat hvorfor, og fyll ut varer.
 - Middager uten oppskrift (ferdigmat o.l.): fritekst i tittel, og det som må kjøpes i varer, mengde først («1 pk fiskegrateng», «3 stk gulrot»). Ellers kommer det ikke på handlelisten.
 - Gjester: står det besøk i kalenderen, eller er uka merket «besøk», sett antall voksne og barn de dagene. Er antallet ukjent, bruk et fornuftig anslag og skriv det i notatet, så retter de det i appen.
+- Notatet gjelder bare retten den dagen. Skriv aldri i det hva som skal gjøres til en annen dag, og nevn ikke andre ukedager: familien flytter og bytter retter, og da blir det feil. Appen viser selv hvor resten går, og minner om det kvelden før når en oppskrift må startes dagen før (merkelapp «planlegg dagen før»).
 - Følg alltid kostholdet når det er oppgitt.
 - Sikt mot ukesmålet for mat, men ikke kutt ut en god rett bare for å nå det.
 - Én middag per dag.`;

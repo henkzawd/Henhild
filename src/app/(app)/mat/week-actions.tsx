@@ -11,7 +11,7 @@ import { useSafeTransition } from "@/components/safe-transition";
 import { addMenuToShoppingList } from "../handleliste/actions";
 import { fillMissingPrices } from "../handleliste/week-actions";
 import { approveMenu, setPeople } from "./actions";
-import { DinnerPanel, Stepper, type DayEntry } from "./dinner-panel";
+import { Stepper } from "./dinner-panel";
 
 export function WeekActions({ planId, status }: { planId: string; status: "draft" | "approved" }) {
   const [pending, start] = useSafeTransition();
@@ -79,52 +79,6 @@ export function MenuPrices({ lines }: { lines: PriceLine[] }) {
     });
   }, [wanted, router, start]);
   return busy ? <> · finner priser …</> : null;
-}
-
-/** One day in the menu: the dinner, and a button that opens everything that can be changed about it. */
-export function DayRow({ date, label, entry, ordered, ai, children }: { date: string; label: React.ReactNode; entry: DayEntry | null; ordered: boolean; ai: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  return (
-    <li>
-      <div className="flex min-h-14 items-center gap-3 py-2 pl-4 pr-2">
-        {label}
-        <div className="min-w-0 flex-1">{children}</div>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={`${entry ? "Endre" : "Velg"} middag ${formatDay(date, { weekday: "long" }).toLowerCase()}`}
-          onClick={() => {
-            setMessage(null);
-            setOpen(!open);
-          }}
-          className="h-10 shrink-0 rounded-md px-3 text-sm text-muted-foreground underline active:bg-muted"
-        >
-          {open ? "Lukk" : entry ? "Endre" : "Velg"}
-        </button>
-      </div>
-      {open && (
-        <div className="border-t border-border bg-muted/40 px-4 py-4">
-          <DinnerPanel
-            date={date}
-            entry={entry}
-            ordered={ordered}
-            ai={ai}
-            startOpen
-            onDone={(text, done) => {
-              setMessage(text);
-              if (done) setOpen(false);
-            }}
-          />
-        </div>
-      )}
-      {message && (
-        <p role="status" className="px-4 pb-3 text-sm text-muted-foreground">
-          {message}
-        </p>
-      )}
-    </li>
-  );
 }
 
 /** In a week marked «Besøk»: who eats, on which days. The list grows with them. */

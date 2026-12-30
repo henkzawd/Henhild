@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { GripVertical, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, formatDay, mondayOf, todayInOslo, weekNumber } from "@/lib/dates";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { AiMenuButton } from "./ai-menu-button";
 import { MealIdeas } from "./meal-ideas";
-import { DayRow, GuestForm, MenuPrices, WeekActions } from "./week-actions";
+import { GuestForm, MenuPrices, WeekActions } from "./week-actions";
+import { WeekList, type Day, type StartEarly } from "./week-list";
 import { WeekMark } from "@/components/week-mark";
 import { WeekSteps } from "@/components/week-steps";
 import { requireProfile } from "@/lib/session";
 import { describeRest, leftoverTitle, type ExtraUse } from "@/lib/menu/leftovers";
+import { needsDayBefore } from "@/lib/menu/day-before";
 import { menuCosts, type DinnerCost, type MenuCosts } from "@/lib/menu/server";
 import { kroner, roundTen } from "@/lib/shopping/prices";
 import { foodSettings, type WeekKind } from "@/lib/shopping/prices-server";
@@ -28,7 +30,7 @@ type Entry = {
   extra_portions: number;
   extra_use: ExtraUse | null;
   leftover_of: string | null;
-  recipe: { id: string; title: string; total_minutes: number | null; one_off: boolean } | null;
+  recipe: { id: string; title: string; total_minutes: number | null; one_off: boolean; tags: string[]; steps: string[] } | null;
 };
 type Plan = { id: string; week_start: string; status: "draft" | "approved" | "shopped"; entries: Entry[] };
 
@@ -37,6 +39,8 @@ const STATUS: Record<Plan["status"], string> = {
   approved: "Godkjent",
   shopped: "Bestilt",
 };
+const startEarly = (e: Entry | null | undefined): StartEarly | null =>
+  e?.recipe && needsDayBefore(e.recipe) ? { title: e.recipe.title, href: `/mat/oppskrifter/${e.recipe.id}?dag=${e.date}` } : null;
 const longDay = (date: string) => formatDay(date, { weekday: "long" });
 
 export default async function MenuPage() {
@@ -50,7 +54,7 @@ export default async function MenuPage() {
     supabase
       .from("meal_plans")
       .select(
-        "id, week_start, status, entries:meal_plan_entries(id, date, title, note, adults, children, extra_portions, extra_use, leftover_of, recipe:recipes(id, title, total_minutes, one_off))",
+        "id, week_start, status, entries:meal_plan_entries(id, date, title, note, adults, children, extra_portions, extra_use, leftover_of, recipe:recipes(id, title, total_minutes, one_off, tags, steps))",
       )
       .in("week_start", [thisWeek, nextWeek]),
     supabase.from("week_marks").select("week_start, kind").in("week_start", [thisWeek, nextWeek]),
@@ -74,6 +78,8 @@ export default async function MenuPage() {
             weekStart={week}
             today={today}
             plan={plan}
+            // Sunday evening may belong to Monday's dish.
+            dayAfter={startEarly(plans.flatMap((p) => p.entries).find((e) => e.date === addDays(week, 7)))}
             cost={(plan && costs.get(plan.id)) ?? null}
             goal={food.weekGoal}
             kind={(marks?.find((m) => m.week_start === week)?.kind as WeekKind | undefined) ?? null}
@@ -106,6 +112,7 @@ function Week({
   weekStart,
   today,
   plan,
+  dayAfter,
   cost,
   goal,
   kind,
@@ -115,6 +122,7 @@ function Week({
   weekStart: string;
   today: string;
   plan: Plan | null;
+  dayAfter: StartEarly | null;
   cost: MenuCosts | null;
   goal: number;
   kind: WeekKind | null;
@@ -124,6 +132,43 @@ function Week({
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const entries = plan?.entries ?? [];
   const nextUp = weekStart > today;
+  const rows = days.map((date): Day => {
+    const entry = entries.find((e) => e.date === date) ?? null;
+    const source = entry?.leftover_of ? entries.find((e) => e.id === entry.leftover_of) : null;
+    const title = !entry ? null : source ? leftoverTitle(source.recipe?.title ?? source.title ?? "Rester", longDay(source.date)) : (entry.recipe?.title ?? entry.title ?? "Middag");
+    return {
+      date,
+      startEarly: startEarly(entry),
+      entry: entry && {
+        id: entry.id,
+        title: title!,
+        isRecipe: !!entry.recipe,
+        oneOff: entry.recipe?.one_off ?? false,
+        adults: entry.adults,
+        children: entry.children,
+        extraUse: Number(entry.extra_portions) > 0 ? entry.extra_use : null,
+      },
+      label: (
+        <span className={`w-14 shrink-0 text-sm ${date === today ? "font-medium text-accent" : "text-muted-foreground"}`}>
+          {formatDay(date, { weekday: "short", day: "numeric" })}
+        </span>
+      ),
+      content: (
+        <>
+          {entry?.recipe ? (
+            <Link href={`/mat/oppskrifter/${entry.recipe.id}?dag=${date}`} className="block">
+              {title}
+            </Link>
+          ) : title ? (
+            <span className="block">{title}</span>
+          ) : (
+            <span className="text-muted-foreground/60">–</span>
+          )}
+          {entry && <Details entry={entry} rest={entries.find((e) => e.leftover_of === entry.id) ?? null} cost={cost?.dinners[entry.id] ?? null} />}
+        </>
+      ),
+    };
+  });
   return (
     <section>
       {nextUp && plan?.status === "draft" && entries.length > 0 && (
@@ -154,48 +199,12 @@ function Week({
           <WeekMark weekStart={weekStart} kind={kind} />
         </div>
       )}
-      <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-        {days.map((date) => {
-          const entry = entries.find((e) => e.date === date) ?? null;
-          const source = entry?.leftover_of ? entries.find((e) => e.id === entry.leftover_of) : null;
-          const title = !entry ? null : source ? leftoverTitle(source.recipe?.title ?? source.title ?? "Rester", longDay(source.date)) : (entry.recipe?.title ?? entry.title ?? "Middag");
-          return (
-            <DayRow
-              key={date}
-              date={date}
-              ordered={plan?.status === "shopped"}
-              ai={ai}
-              entry={
-                entry && {
-                  id: entry.id,
-                  title: title!,
-                  isRecipe: !!entry.recipe,
-                  oneOff: entry.recipe?.one_off ?? false,
-                  adults: entry.adults,
-                  children: entry.children,
-                  extraUse: Number(entry.extra_portions) > 0 ? entry.extra_use : null,
-                }
-              }
-              label={
-                <span className={`w-14 shrink-0 text-sm ${date === today ? "font-medium text-accent" : "text-muted-foreground"}`}>
-                  {formatDay(date, { weekday: "short", day: "numeric" })}
-                </span>
-              }
-            >
-              {entry?.recipe ? (
-                <Link href={`/mat/oppskrifter/${entry.recipe.id}?dag=${date}`} className="block">
-                  {title}
-                </Link>
-              ) : title ? (
-                <span className="block">{title}</span>
-              ) : (
-                <span className="text-muted-foreground/60">–</span>
-              )}
-              {entry && <Details entry={entry} rest={entries.find((e) => e.leftover_of === entry.id) ?? null} cost={cost?.dinners[entry.id] ?? null} />}
-            </DayRow>
-          );
-        })}
-      </ul>
+      {nextUp && plan?.status === "draft" && entries.length > 1 && (
+        <p className="mb-2 flex items-center gap-1 text-sm text-muted-foreground">
+          Dra i <GripVertical className="size-4 text-foreground/70" aria-label="ikonet med prikker" /> for å bytte plass på to middager.
+        </p>
+      )}
+      <WeekList days={rows} dayAfter={dayAfter} ordered={plan?.status === "shopped"} ai={ai} />
       {kind === "besok" && nextUp && plan?.status !== "shopped" && (
         <GuestForm days={entries.map(({ id, date, adults, children }) => ({ id, date, adults, children })).sort((a, b) => a.date.localeCompare(b.date))} />
       )}

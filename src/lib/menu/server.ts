@@ -10,6 +10,7 @@ import { listCost, priceBook, unpriced, usedCost, type ItemPrice, type PriceLine
 import { loadPrices } from "@/lib/shopping/prices-server";
 import { dueFixedStaples, planForShopping, syncMenuToList } from "@/lib/shopping/server";
 import { isBatchFriendly, itemsForSimple, mealsFrom, type ExtraUse } from "./leftovers";
+import { tidyNote, tradeDays } from "./day-before";
 import { kindOf, rankDishes, type RankedDish } from "./rank";
 
 type Ctx = { admin: SupabaseClient; householdId: string };
@@ -19,6 +20,7 @@ export type Entry = {
   plan_id: string;
   date: string;
   title: string | null;
+  note: string | null;
   recipe_id: string | null;
   adults: number;
   children: number;
@@ -29,7 +31,7 @@ export type Entry = {
   recipe: { title: string; tags: string[]; priority: string } | null;
 };
 const ENTRY_COLUMNS =
-  "id, plan_id, date, title, recipe_id, adults, children, extra_portions, extra_use, leftover_of, items, recipe:recipes(title, tags, priority)";
+  "id, plan_id, date, title, note, recipe_id, adults, children, extra_portions, extra_use, leftover_of, items, recipe:recipes(title, tags, priority)";
 const weekday = (d: string) => formatDay(d, { weekday: "long" }).toLowerCase();
 
 async function entryById(ctx: Ctx, id: string): Promise<Entry | null> {
@@ -41,6 +43,22 @@ async function entryById(ctx: Ctx, id: string): Promise<Entry | null> {
 async function restOf(ctx: Ctx, id: string): Promise<Entry[]> {
   const { data } = await ctx.admin.from("meal_plan_entries").select(ENTRY_COLUMNS).eq("leftover_of", id).eq("household_id", ctx.householdId);
   return (data ?? []) as unknown as Entry[];
+}
+
+/** The dinners on these days have changed, so what the notes on the days around them say about them is out of date. */
+async function tidyNotes(ctx: Ctx, changed: string[]) {
+  const days = [...changed].sort();
+  const { data } = await ctx.admin
+    .from("meal_plan_entries")
+    .select("id, date, note")
+    .eq("household_id", ctx.householdId)
+    .gte("date", addDays(days[0], -3))
+    .lte("date", addDays(days[days.length - 1], 3))
+    .not("note", "is", null);
+  for (const e of (data ?? []) as { id: string; date: string; note: string }[]) {
+    const note = tidyNote(e.note, e.date, changed);
+    if (note !== e.note.trim()) await ctx.admin.from("meal_plan_entries").update({ note }).eq("id", e.id);
+  }
 }
 
 /** The rest was meant for a day that got another dinner: it goes in the freezer instead. */
@@ -59,6 +77,7 @@ async function dropRest(ctx: Ctx, sourceId: string) {
   const rest = await restOf(ctx, sourceId);
   if (!rest.length) return null;
   await ctx.admin.from("meal_plan_entries").delete().in("id", rest.map((r) => r.id));
+  await tidyNotes(ctx, rest.map((r) => r.date));
   return `${formatDay(rest[0].date, { weekday: "long" })} er ledig nå, for der sto restene.`;
 }
 
@@ -111,6 +130,7 @@ export async function replaceEntry(
     .eq("id", before.id);
   if (error) return null;
   if (next.recipe?.id !== before.recipe_id) notes.push(await dropPriority(ctx, before));
+  await tidyNotes(ctx, [before.date]);
   if (keepsBatch) {
     const rest = await restOf(ctx, before.id);
     if (rest.length) {
@@ -141,20 +161,93 @@ export async function removeEntry(ctx: Ctx, entryId: string): Promise<{ planId: 
   if (!entry) return null;
   const notes = [await dropRest(ctx, entry.id), await freezeRest(ctx, entry), await dropPriority(ctx, entry)].filter((n): n is string => !!n);
   await ctx.admin.from("meal_plan_entries").delete().eq("id", entry.id);
+  await tidyNotes(ctx, [entry.date]);
   return { planId: entry.plan_id, notes };
 }
 
-/** After dinners moved: leftovers can't come before the dish they are from, so those two trade days. */
-export async function settleLeftovers(ctx: Ctx, planIds: string[]) {
-  const { data } = await ctx.admin.from("meal_plan_entries").select("id, plan_id, date, leftover_of").in("plan_id", planIds).eq("household_id", ctx.householdId);
-  const rows = (data ?? []) as { id: string; plan_id: string; date: string; leftover_of: string | null }[];
+/** The id of the week's menu, made when it isn't there yet. */
+export async function planFor(ctx: Ctx & { userId: string }, date: string): Promise<string | null> {
+  const week = mondayOf(date);
+  const { data } = await ctx.admin.from("meal_plans").select("id").eq("household_id", ctx.householdId).eq("week_start", week).maybeSingle();
+  if (data) return data.id as string;
+  const { data: created } = await ctx.admin
+    .from("meal_plans")
+    .insert({ household_id: ctx.householdId, week_start: week, created_by: ctx.userId })
+    .select("id")
+    .single();
+  return (created?.id as string) ?? null;
+}
+
+/** Puts entries on new days. If one can't be saved, those before it are put back, so no dinner is lost or doubled. */
+async function place(ctx: Ctx, moves: { entry: Entry; to: { date: string; adults: number; children: number; note: string | null }; planId: string }[]) {
+  const done: Entry[] = [];
+  for (const { entry, to, planId } of moves) {
+    const { error } = await ctx.admin
+      .from("meal_plan_entries")
+      .update({ plan_id: planId, date: to.date, adults: to.adults, children: to.children, note: to.note })
+      .eq("id", entry.id)
+      .eq("household_id", ctx.householdId);
+    if (error) {
+      for (const { id, plan_id, date, adults, children, note } of done) await ctx.admin.from("meal_plan_entries").update({ plan_id, date, adults, children, note }).eq("id", id);
+      return false;
+    }
+    done.push(entry);
+  }
+  return true;
+}
+
+const trade = (ctx: Ctx, a: Entry, b: Entry) => {
+  const to = tradeDays(a, b);
+  return place(ctx, [
+    { entry: a, to: to.a, planId: b.plan_id },
+    { entry: b, to: to.b, planId: a.plan_id },
+  ]);
+};
+
+const titleOf = (e: Entry) => e.recipe?.title ?? e.title ?? "Middagen";
+
+/** Moves a dinner to another day. If there is one there already, the two trade places. */
+export async function moveDinner(ctx: Ctx & { userId: string }, from: string, to: string): Promise<{ planIds: string[]; titles: string[]; notes: string[] } | null> {
+  if (from === to) return null;
+  const { data } = await ctx.admin.from("meal_plan_entries").select(ENTRY_COLUMNS).eq("household_id", ctx.householdId).in("date", [from, to]);
+  const rows = (data ?? []) as unknown as Entry[];
+  const a = rows.find((e) => e.date === from);
+  const b = rows.find((e) => e.date === to);
+  if (!a && !b) return null;
+  if (a && b) {
+    if (!(await trade(ctx, a, b))) return null;
+  } else {
+    const entry = (a ?? b)!;
+    const day = a ? to : from;
+    const planId = await planFor(ctx, day);
+    if (!planId) return null;
+    const { adults, children } = entry;
+    if (!(await place(ctx, [{ entry, planId, to: { date: day, adults, children, note: tidyNote(entry.note, entry.date, [from, to], true) } }]))) return null;
+  }
+  const { data: plans } = await ctx.admin.from("meal_plan_entries").select("plan_id").eq("household_id", ctx.householdId).in("date", [from, to]);
+  const planIds = [...new Set([...rows.map((e) => e.plan_id), ...(plans ?? []).map((p) => p.plan_id as string)])];
+  const settled = await settleLeftovers(ctx, planIds);
+  await tidyNotes(ctx, [...new Set([from, to, ...settled])]);
+  return {
+    planIds,
+    titles: [a, b].filter((e): e is Entry => !!e).map(titleOf),
+    notes: settled.length ? ["Rester kan ikke spises før retten er laget, så de to byttet plass."] : [],
+  };
+}
+
+/** After dinners moved: leftovers can't come before the dish they are from, so those two trade days. Returns those days. */
+async function settleLeftovers(ctx: Ctx, planIds: string[]): Promise<string[]> {
+  const { data } = await ctx.admin.from("meal_plan_entries").select(ENTRY_COLUMNS).in("plan_id", planIds).eq("household_id", ctx.householdId);
+  const rows = (data ?? []) as unknown as Entry[];
+  const days: string[] = [];
   for (const r of rows) {
     const source = rows.find((x) => x.id === r.leftover_of);
-    if (!source || source.date <= r.date) continue;
-    await ctx.admin.from("meal_plan_entries").update({ date: r.date, plan_id: r.plan_id }).eq("id", source.id);
-    await ctx.admin.from("meal_plan_entries").update({ date: source.date, plan_id: source.plan_id }).eq("id", r.id);
+    if (!source || source.date <= r.date || !(await trade(ctx, source, r))) continue;
+    days.push(r.date, source.date);
     [source.date, r.date] = [r.date, source.date];
+    [source.plan_id, r.plan_id] = [r.plan_id, source.plan_id];
   }
+  return days;
 }
 
 /** An approved menu has put its ingredients on the list, so the list follows. An ordered one is left alone. */

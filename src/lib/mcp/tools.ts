@@ -406,7 +406,7 @@ export const TOOLS: Tool[] = [
               dato: { type: "string" },
               oppskrift_id: { type: "string" },
               tittel: { type: "string" },
-              notat: { type: "string", description: "F.eks. «Henrik på julebord: enkel middag for én voksen + barn»." },
+              notat: { type: "string", description: "F.eks. «Henrik på julebord: enkel middag for én voksen + barn». Bare om denne dagen, aldri påminnelser til en annen dag: appen minner selv om det som må gjøres kvelden før." },
               voksne: { type: "integer", minimum: 0 },
               barn: { type: "integer", minimum: 0 },
               ekstra_porsjoner: { type: "number", minimum: 0, description: "Når retten lages i stor porsjon: voksenporsjoner utover kveldens middag (2,5 = én familiemiddag til). Handlelisten økes." },

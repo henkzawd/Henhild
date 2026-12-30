@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { requireProfile } from "@/lib/session";
-import { mondayOf, todayInOslo } from "@/lib/dates";
+import { formatDay, mondayOf, todayInOslo } from "@/lib/dates";
 import { ImportFailed, importRecipe } from "@/lib/recipes/import-server";
 import { parseIngredientLine } from "@/lib/recipes/parse-ingredient";
 import { categorize } from "@/lib/shopping/categorize";
@@ -19,7 +19,7 @@ import { foodSettings } from "@/lib/shopping/prices-server";
 import { againstDiet } from "@/lib/ai/diet";
 import { hasAnthropicKey } from "@/lib/ai/config";
 import { EXTRA_USES, isBatchFriendly, itemsForSimple } from "@/lib/menu/leftovers";
-import { dinnerSuggestions, entryById, followMenu, removeEntry, replaceEntry, setBatch, switchVersion } from "@/lib/menu/server";
+import { dinnerSuggestions, entryById, followMenu, moveDinner, removeEntry, replaceEntry, setBatch, switchVersion } from "@/lib/menu/server";
 import { groceries } from "@/lib/menu/rank";
 import { proposeDishChange } from "@/lib/ai/dish";
 import { loadRecipe } from "@/lib/mcp/recipe-tools";
@@ -404,6 +404,21 @@ export async function setBigBatch(entryId: string, use: "middag" | "matpakke" | 
   const res = await setBatch(ctx, entryId, use);
   if (!res) return { ok: false, error: "Fant ikke middagen." };
   return afterMenuChange(ctx, res.planId, "", res.notes);
+}
+
+/** Drag and drop in the menu: the dinners on the two days trade places. */
+export async function moveMenuEntry(from: string, to: string): Promise<ActionResult> {
+  const profile = await requireProfile();
+  if (![from, to].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))) return { ok: false, error: "Ugyldig dato." };
+  const ctx = { admin: createAdminClient(), householdId: profile.household_id, userId: profile.id };
+  const res = await moveDinner(ctx, from, to);
+  if (!res) return { ok: false, error: "Kunne ikke flytte middagen. Prøv igjen." };
+  await logActivity("moved_dinner", "meal_plan", res.planIds[0], { from, to });
+  const day = (d: string) => formatDay(d, { weekday: "long" }).toLowerCase();
+  const [first, second] = res.titles;
+  const message = res.notes.length ? "" : `${first} er flyttet til ${day(to)}${second ? `, og ${second} til ${day(from)}` : ""}.`;
+  // The groceries are the same, so an ordered week needs nothing more.
+  return afterMenuChange(ctx, res.planIds[0], message, res.notes, { addMissing: false });
 }
 
 export async function removeMenuEntry(entryId: string): Promise<ActionResult> {

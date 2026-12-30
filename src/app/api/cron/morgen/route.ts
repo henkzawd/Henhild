@@ -64,6 +64,7 @@ export async function POST(request: Request) {
     const lines: string[] = [];
     const dinner = dinnerTitle(s.dinner);
     if (dinner) lines.push(`Middag: ${dinner}`);
+    if (s.startTonight) lines.push(`I kveld: gjør klar ${s.startTonight.title} til i morgen`);
     if (s.myTaskCount) lines.push(`${s.myTaskCount} ${s.myTaskCount === 1 ? "oppgave" : "oppgaver"} i dag`);
     if (events.today.length) {
       lines.push(

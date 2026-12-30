@@ -1,3 +1,4 @@
+import { needsDayBefore } from "@/lib/menu/day-before";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashToken } from "@/lib/mcp/server";
 import { addDays, todayInOslo } from "@/lib/dates";
@@ -31,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     name = "Middag";
     const { data } = await admin
       .from("meal_plan_entries")
-      .select("id, date, title, note, plan:meal_plans!inner(status), recipe:recipes(id, title, total_minutes, active_minutes)")
+      .select("id, date, title, note, plan:meal_plans!inner(status), recipe:recipes(id, title, total_minutes, active_minutes, tags, steps)")
       .eq("household_id", feed.household_id)
       .gte("date", addDays(today, -14))
       .lte("date", addDays(today, 35));
@@ -41,14 +42,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       title: string | null;
       note: string | null;
       plan: { status: string };
-      recipe: { id: string; title: string; total_minutes: number | null; active_minutes: number | null } | null;
+      recipe: { id: string; title: string; total_minutes: number | null; active_minutes: number | null; tags: string[]; steps: string[] } | null;
     };
-    for (const e of (data ?? []) as unknown as Row[]) {
+    const rows = (data ?? []) as unknown as Row[];
+    for (const e of rows) {
       const title = e.recipe?.title ?? e.title;
       if (!title) continue;
       const [year, month, day] = e.date.split("-").map(Number);
       const start = fromOsloParts({ year, month, day, hour: 17, minute: 0 });
       const minutes = e.recipe?.total_minutes ?? 45;
+      const next = rows.find((r) => r.date === addDays(e.date, 1) && needsDayBefore(r.recipe));
       const time = describeTime(e.recipe?.total_minutes ?? null, e.recipe?.active_minutes ?? null);
       const url = e.recipe ? `${origin}/mat/oppskrifter/${e.recipe.id}` : `${origin}/mat`;
       events.push({
@@ -59,6 +62,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
         description: [
           time ? `${time.total} min${time.active !== null ? `, ${time.active} min aktiv` : ""}` : null,
           e.note,
+          next ? `I kveld: gjør klar ${next.recipe!.title} til i morgen` : null,
           `Oppskrift: ${url}`,
         ]
           .filter(Boolean)

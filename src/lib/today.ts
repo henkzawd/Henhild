@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, mondayOf } from "@/lib/dates";
+import { needsDayBefore } from "@/lib/menu/day-before";
 import { shopWeek } from "@/lib/shopping/prices-server";
 import { TASK_COLUMNS, type TaskRow } from "@/lib/tasks/core";
 import { bucketOf } from "@/lib/tasks/group";
@@ -11,7 +12,7 @@ import { upcomingCharge, type Billing } from "@/lib/subscriptions";
 export type Dinner = {
   title: string;
   note: string | null;
-  recipe: { id: string; title: string; total_minutes: number | null; active_minutes: number | null } | null;
+  recipe: { id: string; title: string; total_minutes: number | null; active_minutes: number | null; tags: string[]; steps: string[] } | null;
 } | null;
 
 /**
@@ -30,7 +31,7 @@ export async function todaySummary(
   const [dinnerRes, tasksRes, shoppingRes, subsRes, wishesRes, neededRes] = await Promise.all([
     supabase
       .from("meal_plan_entries")
-      .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes)")
+      .select("date, title, note, recipe:recipes(id, title, total_minutes, active_minutes, tags, steps)")
       .eq("household_id", householdId)
       .in("date", [today, tomorrow]),
     supabase.from("tasks").select(TASK_COLUMNS).eq("household_id", householdId).is("completed_at", null).limit(300),
@@ -70,9 +71,12 @@ export async function todaySummary(
     })
     .sort((a, b) => (a.snoozed_until ?? a.due_at ?? "").localeCompare(b.snoozed_until ?? b.due_at ?? ""));
 
+  const next = dinners.find((d) => d.date === tomorrow) ?? null;
   return {
+    /** Tomorrow's dish, when it must be started tonight. */
+    startTonight: next && needsDayBefore(next.recipe) ? { title: next.recipe!.title, href: `/mat/oppskrifter/${next.recipe!.id}?dag=${tomorrow}` } : null,
     dinner: dinners.find((d) => d.date === today) ?? null,
-    dinnerTomorrow: dinners.find((d) => d.date === tomorrow) ?? null,
+    dinnerTomorrow: next,
     tasks,
     myTaskCount: tasks.filter((t) => !t.assignee_id || t.assignee_id === userId).length,
     shoppingLeft: shoppingRes.count ?? 0,

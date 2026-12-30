@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { CalendarDays, ChefHat, ChevronRight, Gift, Repeat, ShoppingBasket, ShoppingCart, TrendingDown } from "lucide-react";
+import { CalendarDays, ChefHat, ChevronRight, Gift, Moon, Repeat, ShoppingBasket, ShoppingCart, TrendingDown } from "lucide-react";
 import { daysUntil, describeLeft } from "@/lib/wishes/needed";
 import { formatDay } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
@@ -76,6 +76,12 @@ export default async function TodayPage() {
                 Se ukesmenyen
               </Link>
             </p>
+          )}
+          {s.startTonight && (
+            <Link href={s.startTonight.href} className="mt-2 flex items-start gap-2 rounded-lg bg-accent-soft p-3 text-sm">
+              <Moon className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>I kveld: gjør klar {s.startTonight.title} til i morgen</span>
+            </Link>
           )}
           {tomorrow && <p className="mt-2 text-sm text-muted-foreground">I morgen: {tomorrow}</p>}
         </Section>

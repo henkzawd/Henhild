@@ -16,7 +16,7 @@ const MenuSchema = z.object({
       dato: z.string().describe("ÅÅÅÅ-MM-DD"),
       oppskrift_id: z.string().nullable().describe("id fra oppskriftslisten, eller null"),
       tittel: z.string().nullable().describe("Fritekst når det ikke er en oppskrift, f.eks. «Fiskepinner og råkost»"),
-      notat: z.string().nullable(),
+      notat: z.string().nullable().describe("Bare om denne dagen. Aldri påminnelser til en annen dag"),
       voksne: z.number().int(),
       barn: z.number().int(),
       ekstra_porsjoner: z.number().describe("Voksenporsjoner utover kveldens middag når retten lages i stor porsjon, ellers 0"),
